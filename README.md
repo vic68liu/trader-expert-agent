@@ -91,6 +91,31 @@ python -m engine ledger performance --ledger data/ledger
 Sharpe, Sortino and benchmark-relative return. Trade-level Sharpe/Sortino are
 explicitly marked approximate.
 
+### Data providers
+
+Connectors are independent of the agents and all emit the standardized snapshot.
+
+```bash
+# Long-format metrics CSV (field,value,date,source,unit,frequency) + price CSVs
+python -m engine import metrics.csv --price SPY=spy.csv --out snapshot.json
+
+# FRED live data (requires FRED_API_KEY; see config/fred.example.json)
+set FRED_API_KEY=...            # PowerShell: $env:FRED_API_KEY="..."
+python -m engine fetch-fred --config config/fred.example.json --out snapshot.json
+
+# US Treasury General Account (no key required)
+python -m engine fetch-tga --out tga.json
+```
+
+- `engine/providers/csv_json.py` — long-format metrics and OHLCV price CSVs.
+- `engine/providers/fred.py` — `latest` / `change` / `yoy` transforms.
+- `engine/providers/treasury.py` — Fiscal Data TGA balance.
+- `engine/providers/akshare.py` — optional China market prices (`pip install akshare`).
+- `engine/providers/builder.py` — merges metrics and price history into a snapshot.
+
+Provider network calls are injectable (`fetcher=`), so the connectors are unit-tested
+without network access.
+
 ### Engine layout
 
 | Path | Purpose |
@@ -105,7 +130,8 @@ explicitly marked approximate.
 | `engine/orchestration/` | End-to-end pipeline |
 | `engine/reporting/` | Markdown research report |
 | `engine/ledger/` | Append-only recommendation ledger + outcome evaluation |
-| `engine/cli.py` | `validate`, `analyze`, `demo`, `ledger`, `version` |
+| `engine/providers/` | CSV/JSON importer, FRED, US Treasury TGA, optional AkShare |
+| `engine/cli.py` | `validate`, `analyze`, `demo`, `ledger`, `import`, `fetch-fred`, `fetch-tga`, `version` |
 | `config/` | Scoring weights/thresholds and risk/data limits |
 | `data/samples/` | Deterministic fixtures + `generate_sample.py` |
 | `tests/` | 40+ unit and integration tests |

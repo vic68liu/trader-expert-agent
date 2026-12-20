@@ -16,6 +16,17 @@ from .ledger import (
     performance_summary,
 )
 from .orchestration.pipeline import run_from_files
+from .providers import (
+    FredConnector,
+    ProviderError,
+    TreasuryConnector,
+    build_snapshot,
+    import_file,
+    load_long_records,
+    load_price_csv,
+    write_snapshot,
+)
+from .providers.csv_json import metrics_from_records
 from .validation import validate_snapshot
 
 SAMPLE_DIR = Path("data") / "samples"
@@ -138,6 +149,80 @@ def cmd_ledger_list(args: argparse.Namespace) -> int:
     return 0
 
 
+def _parse_price_pairs(pairs: list[str] | None) -> dict[str, list[dict]]:
+    price_history: dict[str, list[dict]] = {}
+    for pair in pairs or []:
+        if "=" not in pair:
+            raise ProviderError(f"--price must be TICKER=PATH, got {pair!r}")
+        ticker, path = pair.split("=", 1)
+        price_history[ticker.strip()] = load_price_csv(path.strip())
+    return price_history
+
+
+def cmd_import(args: argparse.Namespace) -> int:
+    document = import_file(args.input)
+    if "data" in document and "metrics" not in document:
+        snapshot = build_snapshot(base=document)
+    else:
+        records = document.get("metrics") if isinstance(document.get("metrics"), list) else load_long_records(args.input)
+        entries = metrics_from_records(records, default_source=args.source)
+        price_history = dict(document.get("price_history") or {})
+        price_history.update(_parse_price_pairs(args.price))
+        snapshot = build_snapshot(
+            metrics=entries,
+            price_history=price_history or None,
+            timestamp=args.timestamp,
+            dataset_id=args.dataset_id,
+            market=args.market,
+            metadata={"provider": args.source, "currency": "USD", "data_quality": "pending"},
+        )
+    target = write_snapshot(snapshot, args.out)
+    print(f"wrote {target} ({len(snapshot['data'].get('macro', {}))} macro metrics, {len(snapshot['data'].get('price_history', {}))} price series)")
+    return 0
+
+
+def cmd_fetch_fred(args: argparse.Namespace) -> int:
+    config = _read_json(args.config)
+    specs = config.get("series") if isinstance(config, dict) else None
+    if not isinstance(specs, list):
+        print("FRED config must contain a 'series' list", file=sys.stderr)
+        return 2
+    connector = FredConnector(api_key=args.api_key)
+    try:
+        entries = connector.collect(specs)
+    except ProviderError as exc:
+        print(f"FRED error: {exc}", file=sys.stderr)
+        return 1
+    snapshot = build_snapshot(
+        metrics=entries,
+        timestamp=config.get("timestamp"),
+        dataset_id=config.get("dataset_id"),
+        market=config.get("market", "GLOBAL"),
+        metadata={"provider": "FRED", "currency": "USD", "data_quality": "pending"},
+    )
+    target = write_snapshot(snapshot, args.out)
+    print(f"wrote {target} ({len(entries)} FRED metrics)")
+    return 0
+
+
+def cmd_fetch_tga(args: argparse.Namespace) -> int:
+    connector = TreasuryConnector()
+    try:
+        entries = connector.collect()
+    except ProviderError as exc:
+        print(f"Treasury error: {exc}", file=sys.stderr)
+        return 1
+    snapshot = build_snapshot(
+        metrics=entries,
+        timestamp=args.timestamp,
+        dataset_id=args.dataset_id,
+        metadata={"provider": "US Treasury Fiscal Data", "currency": "USD", "data_quality": "pending"},
+    )
+    target = write_snapshot(snapshot, args.out)
+    print(f"wrote {target} (TGA)")
+    return 0
+
+
 def cmd_version(args: argparse.Namespace) -> int:
     from . import __version__
 
@@ -197,6 +282,28 @@ def build_parser() -> argparse.ArgumentParser:
     ledger_list = ledger_sub.add_parser("list", help="list recommendation records")
     ledger_list.add_argument("--ledger", default=ledger_default)
     ledger_list.set_defaults(func=cmd_ledger_list)
+
+    importer = subparsers.add_parser("import", help="import CSV/JSON metrics (and price CSVs) into a snapshot")
+    importer.add_argument("input")
+    importer.add_argument("--out", required=True)
+    importer.add_argument("--price", action="append", help="attach TICKER=price.csv (repeatable)")
+    importer.add_argument("--timestamp")
+    importer.add_argument("--dataset-id")
+    importer.add_argument("--market", default="GLOBAL")
+    importer.add_argument("--source", default="csv")
+    importer.set_defaults(func=cmd_import)
+
+    fred = subparsers.add_parser("fetch-fred", help="fetch metrics from FRED into a snapshot")
+    fred.add_argument("--config", required=True)
+    fred.add_argument("--api-key", help="defaults to FRED_API_KEY")
+    fred.add_argument("--out", required=True)
+    fred.set_defaults(func=cmd_fetch_fred)
+
+    tga = subparsers.add_parser("fetch-tga", help="fetch the US Treasury General Account balance")
+    tga.add_argument("--out", required=True)
+    tga.add_argument("--timestamp")
+    tga.add_argument("--dataset-id")
+    tga.set_defaults(func=cmd_fetch_tga)
 
     version = subparsers.add_parser("version", help="print the engine version")
     version.set_defaults(func=cmd_version)

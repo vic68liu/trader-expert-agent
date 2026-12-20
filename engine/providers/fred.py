@@ -1,0 +1,103 @@
+"""FRED connector. Requires FRED_API_KEY for live access."""
+
+from __future__ import annotations
+
+import os
+from typing import Any, Iterable, Mapping
+
+from .http import Fetcher, fetch_json
+from .models import ProviderError, make_metric
+
+FRED_OBSERVATIONS_URL = "https://api.stlouisfed.org/fred/series/observations"
+TRANSFORM_LIMITS = {"latest": 1, "change": 2, "yoy": 13}
+
+
+class FredConnector:
+    def __init__(self, api_key: str | None = None, fetcher: Fetcher = fetch_json) -> None:
+        self.api_key = api_key or os.environ.get("FRED_API_KEY")
+        self.fetcher = fetcher
+
+    def _require_key(self) -> str:
+        if not self.api_key:
+            raise ProviderError("FRED_API_KEY is required for live FRED access")
+        return self.api_key
+
+    def observations(self, series_id: str, limit: int = 1) -> list[tuple[str, float]]:
+        payload = self.fetcher(
+            FRED_OBSERVATIONS_URL,
+            {
+                "series_id": series_id,
+                "api_key": self._require_key(),
+                "file_type": "json",
+                "sort_order": "desc",
+                "limit": limit,
+            },
+        )
+        if not isinstance(payload, Mapping):
+            raise ProviderError("unexpected FRED response")
+        observations = payload.get("observations")
+        if not isinstance(observations, list):
+            raise ProviderError("FRED response has no observations")
+        parsed: list[tuple[str, float]] = []
+        for item in observations:
+            if not isinstance(item, Mapping):
+                continue
+            raw = item.get("value")
+            date = item.get("date")
+            if raw in (None, ".", "") or not date:
+                continue
+            try:
+                parsed.append((str(date), float(raw)))
+            except (TypeError, ValueError):
+                continue
+        parsed.reverse()
+        return parsed
+
+    def metric(
+        self,
+        series_id: str,
+        field: str,
+        unit: str | None = None,
+        frequency: str | None = "monthly",
+        transform: str = "latest",
+    ) -> dict[str, Any]:
+        if transform not in TRANSFORM_LIMITS:
+            raise ProviderError(f"unsupported transform: {transform}")
+        needed = TRANSFORM_LIMITS[transform]
+        observations = self.observations(series_id, needed)
+        if transform == "yoy" and len(observations) < needed:
+            raise ProviderError(f"not enough observations for yoy on {series_id}")
+        if not observations:
+            raise ProviderError(f"no observations for {series_id}")
+        latest_date, latest_value = observations[-1]
+        if transform == "latest":
+            value = latest_value
+        elif transform == "change":
+            if len(observations) < 2:
+                raise ProviderError(f"not enough observations for change on {series_id}")
+            value = latest_value - observations[0][1]
+        else:
+            base = observations[-needed][1]
+            value = None if base == 0 else (latest_value / base - 1.0) * 100.0
+        return {
+            "field": field,
+            "metric": make_metric(value, latest_date, "FRED", unit, frequency),
+        }
+
+    def collect(self, specs: Iterable[Mapping[str, Any]]) -> list[dict[str, Any]]:
+        entries = []
+        for spec in specs:
+            series_id = str(spec.get("id") or spec.get("series_id") or "").strip()
+            field = str(spec.get("field") or "").strip()
+            if not series_id or not field:
+                raise ProviderError("FRED spec requires 'id' and 'field'")
+            entries.append(
+                self.metric(
+                    series_id,
+                    field,
+                    spec.get("unit"),
+                    spec.get("frequency", "monthly"),
+                    str(spec.get("transform", "latest")),
+                )
+            )
+        return entries

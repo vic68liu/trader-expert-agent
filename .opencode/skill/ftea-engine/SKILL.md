@@ -27,8 +27,17 @@ python data/samples/generate_sample.py   # regenerate deterministic fixtures
 - `engine/agents/` — rule-based macro, liquidity, bond, equity, technical, risk, auditor.
 - `engine/scoring/decision.py` — gates, weights, conflicts, scenarios, final decision.
 - `engine/ledger/` — append-only recommendation ledger + outcome evaluation.
+- `engine/providers/` — CSV/JSON import, FRED, Treasury TGA, optional AkShare.
 - `engine/orchestration/pipeline.py` — runs all agents then the decision engine; renders a report.
-- `engine/cli.py` — `validate`, `analyze`, `demo`, `ledger`, `version`.
+- `engine/cli.py` — `validate`, `analyze`, `demo`, `ledger`, `import`, `fetch-fred`, `fetch-tga`, `version`.
+
+## Data
+
+```bash
+python -m engine import metrics.csv --price SPY=spy.csv --out snapshot.json
+python -m engine fetch-fred --config config/fred.example.json --out snapshot.json   # needs FRED_API_KEY
+python -m engine fetch-tga --out tga.json
+```
 
 ## Ledger
 

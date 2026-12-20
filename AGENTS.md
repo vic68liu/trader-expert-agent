@@ -54,6 +54,7 @@ The deterministic Python engine (stdlib only) implements the agents' math and ga
 - `engine/agents/` — rule-based macro, liquidity, bond, equity, technical, risk, auditor.
 - `engine/scoring/decision.py` — decision hierarchy, weights, conflicts, scenarios.
 - `engine/ledger/` — append-only recommendation ledger + outcome evaluation.
+- `engine/providers/` — CSV/JSON importer, FRED, Treasury TGA, optional AkShare.
 - `engine/orchestration/pipeline.py` + `engine/cli.py` — end-to-end run.
 
 Commands:
@@ -65,8 +66,13 @@ python -m engine analyze <snapshot> --portfolio <portfolio> --trade <trade> --ou
 python -m engine ledger record <snapshot> --portfolio <portfolio> [--trade <trade>]
 python -m engine ledger evaluate --snapshot <snapshot> --ledger data/ledger
 python -m engine ledger performance --ledger data/ledger
+python -m engine import metrics.csv --price SPY=spy.csv --out snapshot.json
+python -m engine fetch-fred --config config/fred.example.json --out snapshot.json
+python -m engine fetch-tga --out tga.json
 python -m unittest discover -s tests -v
 ```
+
+Live FRED access requires `FRED_API_KEY`. Never commit keys; `.env` is gitignored.
 
 Any new calculation or gate requires a unit test. Contract changes require a matching `schemas/*.schema.json` update.
 
