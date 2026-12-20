@@ -1,0 +1,391 @@
+FTEA 最新报告评审：FTEA-20261220-140727
+这版报告相比前几版有明显进步：风险预算计算、债券利差计算、美元指数定义、组合集中度、审计失败传播等问题已经得到修正。
+
+但我仍然不建议把当前版本视为可以支持真实交易的系统。现在最突出的问题已经从单项计算错误，转向了 数据质量评分、流动性计算、决策评分和 AQA 验证覆盖不足。
+
+我的总体结论：
+
+核心计算有进步
+ AQA 覆盖不足
+ 暂不具备实盘决策条件
+
+最终的 INSUFFICIENT_DATA / NO ACTIONABLE TRADE 是合理的。尤其是风险门禁为 INSUFFICIENT_DATA、策略审计为 FAIL，系统没有输出可执行交易建议，这是正确的保护行为。
+一、已经修复的关键问题
+检查项	本版表现	评价
+风险预算	$10,000，实际风险 $2,500，利用率 25%	正确
+风险仓位	19,841.27 股，止损距离 0.126	计算一致
+债券利差	0.18% - 0.36% = -18 bps	正确
+美元指数	DTWEXBGS 明确标记为非 ICE DXY	已修复
+组合集中度	缺少持仓时标记 unknown	正确
+股票研究	缺少基本面数据，不参与方向评分	正确
+策略审计	FAIL，RESEARCH_ONLY	正确
+交易门禁	风险数据缺失，不允许交易	正确
+风险预算可以独立复核：
+\[
+RiskBudget=1,000,000\times1\%=10,000
+\]
+
+\[
+RiskAmount=19,841.2698\times(4.078-3.952)
+\approx2,500
+\]
+
+\[
+Utilization=2,500/10,000=25\%
+\]
+
+这一部分基本解决了上一版最重要的计算错误。
+二、仍然存在的关键问题
+P0：流动性评分仍然使用不合格的数据
+这是我认为本版最重要的技术问题。
+
+当前流动性数据：
+指标	数据状态	参与评分
+Fed Balance Sheet	OK	是
+USD Broad Index	过期 9.6 天	是
+Reverse Repo	INSUFFICIENT_DATA	是
+TGA	INSUFFICIENT_DATA	是
+M2	MISSING_HISTORY	否
+报告给出的贡献：
+Fed             +0.0119
+USD Broad       -0.1783
+RRP             -0.1500
+TGA             +0.1007
+--------------------------------
+Liquidity Score -0.215
+
+
+问题在于：
+- RRP 没有 observation_date，却被用于计算贡献。
+- TGA 没有 observation_date，却被用于计算贡献。
+- USD Broad Index 已经超过 5 天的数据新鲜度限制，却继续参与评分。
+- M2 没有历史数据，无法计算变化率。
+AQA 只检查了结果，没有检查这些数据是否有资格参与计算。
+
+建议增加严格规则：
+def is_eligible_for_scoring(component):    return (        component.calculation_status == "OK"        and component.observation_date is not None        and component.source is not None        and component.current_value is not None        and component.previous_value is not None        and not component.is_stale    )
+
+
+然后：
+eligible_components = [    c for c in components    if is_eligible_for_scoring(c)]
+
+
+如果有效指标不足以达到最低覆盖率：
+{
+  "liquidity_score": null,
+  "liquidity_regime": "unknown",
+  "calculation_status": "INSUFFICIENT_DATA",
+  "decision_eligibility": "BLOCKED"
+}
+
+
+不要一边声明组件数据不足，一边继续用这些组件生成确定的流动性方向。
+P0：数据质量评分仍然过于乐观
+报告中：
+{
+  "completeness": 1.0,
+  "quality_score": 0.9383,
+  "evidence_completeness": 0.286,
+  "critical_validation_status": "FAIL",
+  "decision_eligibility": "BLOCKED"
+}
+
+
+这里有一个很明显的设计问题：
+
+数据质量 93.83%，但有效证据覆盖率只有 28.6%，并且关键验证失败。
+
+这不一定意味着 0.9383 的数学计算错误，而是说明当前评分体系不能准确表达数据是否适合投资决策。
+
+建议把数据质量拆成不同维度：
+{
+  "structural_completeness": 1.0,
+  "evidence_completeness": 0.286,
+  "freshness": 0.833,
+  "source_validity": 1.0,
+  "calculation_validity": 1.0,
+  "critical_validation_status": "FAIL",
+  "decision_eligibility": "BLOCKED"
+}
+
+
+这里的数值只是示例，实际评分应根据数据定义和验证规则重新计算。
+
+尤其建议增加一条不可绕过的规则：
+if critical_validation_status == "FAIL":    decision_eligibility = "BLOCKED"
+
+
+不能让高平均分覆盖关键数据错误。
+P0：决策引擎仍然输出 SELL 候选
+当前：
+{
+  "decision": "INSUFFICIENT_DATA",
+  "candidate": "SELL",
+  "decision_eligibility": "BLOCKED",
+  "risk_gate": "INSUFFICIENT_DATA",
+  "audit_gate": "FAIL"
+}
+
+
+虽然最终没有交易建议，但 candidate: SELL 仍然是一个潜在问题。
+
+其他模块或前端可能只读取 candidate，而忽略 decision_eligibility。
+
+建议修改为：
+{
+  "decision": "INSUFFICIENT_DATA",
+  "candidate": null,
+  "candidate_status": "NOT_AUTHORIZED",
+  "decision_eligibility": "BLOCKED",
+  "no_actionable_trade": true
+}
+
+
+另外，当前 score=-0.284 可以保留为研究性诊断分数，但必须明确：
+- 它不是交易信号。
+- 它不能生成 BUY / SELL。
+- 它不能覆盖风险门禁或策略审计门禁。
+门禁优先级必须高于加权评分。
+P1：债券曲线的 movement 仍然缺少充分证据
+本版债券利差计算已经正确：
+\[
+0.18\%-0.36\%=-0.18\%=-18bps
+\]
+
+但报告将：
+{
+  "movement": "mixed_flattening",
+  "movement_classification": "VERIFIED"
+}
+
+
+标记为 VERIFIED。
+
+问题是：仅凭 10Y-2Y 利差的变化，不能独立判断是：
+- Bull flattening
+- Bear flattening
+- Bull steepening
+- Bear steepening
+需要分别比较 10Y 和 2Y 的收益率变化。
+
+建议补充：
+{
+  "current_10y_yield": 4.99,
+  "prior_10y_yield": null,
+  "current_2y_yield": 4.81,
+  "prior_2y_yield": null,
+  "spread_change_bps": -18,
+  "movement": "flattening",
+  "movement_classification": "UNVERIFIED"
+}
+
+
+当历史的 10Y、2Y 收益率数据齐全后，再进行 bull/bear 分类。
+P1：技术分析的 confidence = 0.9 过高
+Technical Agent 当前数据：
+- 1023 根 K 线。
+- 日、周、月趋势全部 bearish。
+- MA20 = 4.08。
+- MA50 = 4.12。
+- MA200 = 4.58。
+- 当前价格 = 4.078。
+- 价格复权信息：unknown。
+趋势方向看起来有一定一致性，但 confidence: 0.9 仍然缺少足够依据。
+
+特别是：
+{
+  "adjustment": "unknown",
+  "data_quality": "verified",
+  "confidence": 0.9
+}
+
+
+这三个字段之间存在语义冲突。
+
+建议：
+1. 明确使用前复权、后复权还是不复权价格。
+2. 记录行情来源、更新时间和交易日历。
+3. 保存 MA、RSI、MACD 的计算参数。
+4. 保存技术评分的计算规则。
+5. 数据复权状态未知时，限制 confidence 上限。
+另外，建议将 technical_score=-0.7 的计算过程写入 evidence，而不是只保留一个结果。
+P1：策略审计虽然正确，但还需要加强
+当前回测：
+指标	结果
+CAGR	'-0.5643%
+Sharpe	0.007
+Sortino	0.0047
+Max Drawdown	'-17.18%
+Profit Factor	0.997
+Win Rate	22.22%
+Trades	9
+我的判断：
+- Sharpe 略高于 0，但没有实际说服力。
+- Profit Factor 小于 1，策略总体盈利能力不合格。
+- CAGR 为负。
+- 只有 9 笔交易，样本不足。
+- 缺少充分的样本外和 Walk-forward 验证。
+因此：
+{
+  "performance_status": "FAIL",
+  "robustness_status": "INSUFFICIENT_DATA",
+  "strategy_approval": "RESEARCH_ONLY"
+}
+
+
+是合理的。
+
+但建议进一步补充：
+- 回测开始和结束日期。
+- 基准指数表现。
+- 手续费、滑点和交易税。
+- In-sample / Out-of-sample 分离。
+- Walk-forward 结果。
+- 不同市场环境下的表现。
+目前不建议投入时间优化这个策略的参数。先验证策略是否具有真实、可重复的优势。
+三、AQA 目前仍然不能证明报告可靠
+这是本版一个很容易被忽略的问题。
+
+当前 AQA：
+{
+  "status": "PASS",
+  "critical_issues": []
+}
+
+
+但实际上：
+- 数据质量关键验证 FAIL。
+- 流动性组件数据不合格。
+- 宏观 GDP 数据异常。
+- 股票证据不足。
+- 风险数据缺失。
+- 策略审计 FAIL。
+这些问题都存在。
+
+AQA PASS 只能说明当前已实现的检查项目通过了，不能说明整个报告通过了质量验证。
+
+建议把 AQA 拆成三个层次：
+1. Technical Validation
+PASS / FAIL
+检查 JSON Schema、字段类型、公式、数据结构、报告同步。
+
+2. Business Validation
+PASS / FAIL
+检查数据有效性、门禁逻辑、指标计算资格、风险约束和策略审批。
+
+3. Investment Eligibility
+BLOCKED / ELIGIBLE
+判断报告是否具备生成投资决策的条件。
+
+例如：
+{
+  "aqa": {
+    "technical_validation": "PASS",
+    "business_validation": "FAIL",
+    "investment_eligibility": "BLOCKED",
+    "overall_status": "FAIL"
+  }
+}
+
+
+这样比简单的 AQA PASS 更有价值。
+
+此外，本版 Markdown 中没有显示 aqa_report_sync 检查项，而结构化 AQA 中包含了它。说明当前同步检查可能只比较 JSON 状态，并没有验证 Markdown 中的完整检查清单。
+
+建议增加：
+test_markdown_contains_all_aqa_checks
+test_aqa_json_markdown_check_count
+test_aqa_status_derived_from_all_checks
+test_failed_business_validation_fails_overall_aqa
+
+
+四、其他值得修复的报告问题
+问题	具体表现	建议
+报告字段映射	Markdown 中 dxy_trend: n/a，但 JSON 有 usd_broad_trend: strengthening	修改字段映射，使用准确名称
+油价数据溯源	报告提示 oil stale，但没有展示油价 observation 和 source	增加完整数据证据
+美元指数来源	DTWEXBGS 的 source URL 为 null	补充 FRED 系列链接
+Agent 状态	Risk Agent completed，但 risk_decision=INSUFFICIENT_DATA	区分执行状态与分析状态
+置信度	Bond 0.9、Technical 0.9，但存在数据限制	根据数据有效性自动限制置信度
+冲突检测	conflicts=[]，但不同模块存在证据质量差异	增加数据层和结论层冲突检测
+其中，dxy_trend 的问题虽然不影响当前决策结果，但说明 JSON 和 Markdown 的字段映射还没有完全可靠。
+五、建议下一阶段：FTEA v1.3
+我建议不要继续增加 Agent，也不要继续增加宏观和技术指标。
+
+目前已经有九个 Agent 的基本架构，下一阶段应该集中在 Decision Integrity & Data Reliability。
+
+建议开发优先级：
+P0 — 必须修复
+最高优先级
+
+- [x] 无效流动性数据不得参与评分。
+- [x] 数据过期后自动排除或阻断。
+- [x] decision_eligibility=BLOCKED 时 candidate 必须为 null。
+- [x] 关键验证失败必须影响整体 AQA。
+- [x] 区分结构完整度和有效证据覆盖率。
+- [x] AQA 独立验证所有关键业务计算。
+P1 — 重要改进
+第二优先级
+
+- [x] 债券曲线分类增加 10Y / 2Y 独立变化证据。
+- [x] Technical Agent 增加复权和指标计算元数据。
+- [x] 建立统一 Confidence Calibration。
+- [x] 增加 Markdown 与 JSON 的完整一致性测试。
+- [x] 补充策略样本外和 Walk-forward 审计。
+P2 — 后续优化
+增强项目
+
+- [x] 完善 EU / Japan / China 宏观数据。
+- [x] 建立多市场数据新鲜度策略。
+- [x] 增加跨 Agent 证据冲突检测。
+- [x] 建立历史报告回归测试数据集。
+
+六、建议新增的自动化测试
+我建议把下面这些测试直接加入 Python AQA 测试套件：
+# Liquidity validation
+test_liquidity_excludes_missing_observation_date
+test_liquidity_excludes_stale_components
+test_liquidity_excludes_invalid_calculation_status
+test_liquidity_minimum_component_coverage
+test_liquidity_score_recomputed_from_eligible_components
+
+# Decision integrity
+test_blocked_decision_has_null_candidate
+test_risk_gate_blocks_trade
+test_audit_fail_blocks_strategy_approval
+test_critical_validation_fail_blocks_eligibility
+test_diagnostic_score_cannot_override_decision_gate
+
+# Data quality
+test_structural_completeness_not_equal_evidence_completeness
+test_quality_score_cannot_override_critical_failure
+test_stale_data_penalty
+test_missing_source_url_flagged
+
+# Bond and technical
+test_bond_movement_requires_individual_yield_changes
+test_technical_confidence_capped_without_adjustment_metadata
+test_technical_score_has_reproducible_evidence
+
+# AQA and report
+test_aqa_overall_status_reflects_business_validation
+test_markdown_contains_all_aqa_checks
+test_markdown_json_field_consistency
+test_missing_data_not_rendered_as_verified
+
+
+七、最终评价
+FTEA 当前成熟度评价
+Agent 架构	基本成熟
+风险预算计算	明显改善
+数据质量管理	需要改进
+流动性计算	需要修复
+决策门禁	需要加强
+AQA 自动验证	覆盖不足
+实盘决策准备度	暂不具备
+我的核心建议：下一阶段不要追求让系统每天都能给出 BUY 或 SELL，而是追求让系统在数据不足、计算错误、策略失效时，能够准确识别并拒绝给出交易建议。
+
+这才是一个稳健投资决策系统最重要的能力。
+
+当前报告继续保持 NO ACTIONABLE TRADE 是合理的。尤其是策略尚未通过审计、投资组合数据缺失时，不应该因为技术指标偏空就输出 SELL。
+
+下一步最值得做的是把上述 P0 和 P1 内容整理成一份完整的 OpenCode 可执行开发任务书，包括代码修改范围、Python Validator 设计、JSON Schema、测试用例和验收标准，作为 FTEA v1.3 的开发基线。

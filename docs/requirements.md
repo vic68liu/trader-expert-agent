@@ -62,6 +62,13 @@ IDs instead of renumbering.
 | FR-039 | Liquidity components require current, previous, observation date and source; otherwise status is `INSUFFICIENT_DATA`. Percent changes alone do not establish full liquidity impact. |
 | FR-040 | AQA independently validates business rules: risk budget/utilization, bond spread reconciliation, USD series identity, concentration unknowns, critical consistency and Markdown/JSON/report sync—not by reusing the agent's own intermediate results. |
 | FR-041 | Unknown data is never reported as low risk: missing holdings/history ⇒ `unknown`, never `low`, `neutral` or `approved`. |
+| FR-042 | Liquidity scoring uses only eligible components (OK status, observation date, source, current+previous, not stale). Below 50% weight coverage or <3 components ⇒ score null, regime unknown, `INSUFFICIENT_DATA`. |
+| FR-043 | When `decision_eligibility` is BLOCKED, `candidate` is null with `candidate_status: NOT_AUTHORIZED`; the score remains diagnostic only and cannot authorize BUY/SELL or override gates. |
+| FR-044 | AQA has three layers: technical validation, business validation and investment eligibility. A critical validation failure makes business AQA FAIL and overall FAIL; Markdown must contain every AQA check. |
+| FR-045 | Bond movement classification requires prior 10Y and 2Y yields; otherwise `UNVERIFIED`. Report current/prior 2Y/10Y and spread change separately. |
+| FR-046 | Technical analysis records price source, adjustment method, indicator parameters and score components; unknown adjustment caps confidence at 0.80. |
+| FR-047 | Backtest audit records start/end dates, bars, costs, slippage, benchmark, in-sample/out-of-sample and walk-forward availability. |
+| FR-048 | Reports expose data provenance (value/date/source/URL), accurate field names (`usd_broad_trend`), and separate execution vs analysis status for agents. |
 
 ## 5. Memory, evaluation and reporting
 
@@ -114,6 +121,12 @@ IDs instead of renumbering.
   broad-USD series identity, requires unknown concentration when holdings/history are
   absent, and checks Markdown/JSON/report sync. DXY is renamed `usd_broad_index`
   (DTWEXBGS is not ICE DXY). 138 tests pass.
+- v1.3 decision integrity: liquidity scoring excludes stale/incomplete components
+  (USD broad is STALE; M2 MISSING_HISTORY; score from Fed/RRP/TGA only, coverage 65%);
+  when critical validation fails, eligibility is BLOCKED, `candidate` is null
+  (`NOT_AUTHORIZED`) and the score is diagnostic only. AQA is split into technical /
+  business / investment-eligibility layers; critical failure makes AQA FAIL, and the
+  Markdown/full HTML include every AQA check. 145 tests pass.
 - DB `data/ftea.db` holds runs for 2026-12-18, each with its stored HTML page.
 - Local web UI (`python -m engine serve`) lets a user enter an instrument number and
   returns the same stored full page; example onboarded: 510300.

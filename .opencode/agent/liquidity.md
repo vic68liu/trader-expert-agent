@@ -89,5 +89,6 @@ Your output is an independent liquidity assessment for the Investment Decision E
 - **FR-022** — expose each component (Fed/TGA/RRP/USD/M2) with its interpretation; missing M2 lowers confidence; never hide contradictions in a composite.
 - **FR-031** — each component must show current/previous/change/date/source/contribution/calculation status; only traceable components enter the composite; distinguish missing raw vs history vs calculation.
 - **FR-035 / FR-039** — `DTWEXBGS` is the Nominal Broad U.S. Dollar Index, not ICE DXY; label it. Components without observation date/source are `INSUFFICIENT_DATA`; percentage moves alone do not establish full liquidity impact.
+- **FR-042** — only eligible components (OK status, date/source, current+previous, not stale) may enter the score. <3 eligible or <50% weight coverage ⇒ score null and regime unknown.
 
 Requirements and change rules: `docs/requirements.md`, `docs/traceability.md`.

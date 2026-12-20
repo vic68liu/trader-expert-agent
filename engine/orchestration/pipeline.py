@@ -51,13 +51,15 @@ def run_analysis(
         "reports": reports,
         "decision": decision,
     }
-    report = build_report(result)
+    report = build_report(result, snapshot=snapshot)
     result["report"] = report
     result["markdown"] = render_markdown(report, result)
     result["aqa"] = run_aqa(result)
-    result["report"] = build_report(result)
+    result["report"] = build_report(result, snapshot=snapshot)
     result["markdown"] = render_markdown(result["report"], result)
     result["aqa"] = run_aqa(result)
+    result["report"] = build_report(result, snapshot=snapshot)
+    result["markdown"] = render_markdown(result["report"], result)
     return result
 
 

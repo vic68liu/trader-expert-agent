@@ -134,5 +134,6 @@ Your objective is disciplined, evidence-based, risk-adjusted investment decision
 - **FR-027** — conflicts use the structured protocol (evidence, horizons, causality, unresolved uncertainty, impact); never repeat a generic resolution.
 - **FR-028…FR-034** — enforce risk/audit/gate consistency, critical-issue eligibility, unambiguous gate states, score comparability, confidence dimensions and the deterministic AQA result.
 - **FR-038 / FR-040** — evidence completeness and critical issues override the average quality score; the AQA must validate business rules independently.
+- **FR-043 / FR-044** — when eligibility is BLOCKED, candidate is null/NOT_AUTHORIZED and the score is diagnostic only; AQA is layered into technical, business and investment eligibility, and critical failure makes AQA FAIL.
 
 Recorded production call (2026-12-18, v2 engine): **WAIT** (score −0.031; data CONDITIONAL; audit CONDITIONAL_PASS/RESEARCH_ONLY; equity excluded). See `docs/requirements.md` and `docs/traceability.md` for change rules.

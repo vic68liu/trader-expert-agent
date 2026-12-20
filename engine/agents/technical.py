@@ -163,11 +163,14 @@ def _analyze_ticker(snapshot: Mapping[str, Any], ticker: str) -> dict[str, Any]:
     if bearish and levels["support"] and price_value < levels["support"][0]:
         notes.append("Price is already below the nearest support level; treat it as an invalidation, not a new entry")
 
-    score = TREND_SCORE.get(daily_trend, 0.0) * 0.6 + {
+    trend_component = TREND_SCORE.get(daily_trend, 0.0) * 0.6
+    momentum_component = {
         DIRECTION_POSITIVE: 0.3,
         DIRECTION_NEUTRAL: 0.0,
         DIRECTION_NEGATIVE: -0.3,
-    }.get(momentum, 0.0) + TREND_SCORE.get(weekly_trend, 0.0) * 0.1
+    }.get(momentum, 0.0)
+    weekly_component = TREND_SCORE.get(weekly_trend, 0.0) * 0.1
+    score = trend_component + momentum_component + weekly_component
 
     entry = next((item for item in equity_entries(snapshot) if item.get("ticker") == ticker), {})
     price_meta = entry.get("price") if isinstance(entry.get("price"), Mapping) else {}
@@ -206,6 +209,11 @@ def _analyze_ticker(snapshot: Mapping[str, Any], ticker: str) -> dict[str, Any]:
         "exit_conditions": exit_conditions,
         "notes": notes,
         "score": round(max(-1.0, min(1.0, score)), 3),
+        "score_components": {
+            "daily_trend": round(trend_component, 3),
+            "momentum": round(momentum_component, 3),
+            "weekly_trend": round(weekly_component, 3),
+        },
         "limitations": [],
     }
 
@@ -249,7 +257,10 @@ def analyze(snapshot: Mapping[str, Any]) -> dict[str, Any]:
     confidence = 0.5 + 0.4 * min(1.0, bars / 200.0)
     if primary.get("price_source") in (None, "unknown"):
         confidence = min(confidence, 0.75)
-        report.limitations.append("price source/adjustment metadata is missing; technical confidence capped")
+        report.limitations.append("price source metadata is missing; technical confidence capped")
+    if primary.get("adjustment") in (None, "unknown"):
+        confidence = min(confidence, 0.80)
+        report.limitations.append("price adjustment (qfq/hfq/none) is unknown; confidence capped at 0.80")
     report.confidence = round(confidence, 2)
     report.extra["confidence_basis"] = [
         f"{bars} bars",
@@ -293,6 +304,8 @@ def analyze(snapshot: Mapping[str, Any]) -> dict[str, Any]:
             "exit_conditions": primary["exit_conditions"],
             "notes": primary.get("notes", []),
             "technical_score": round(max(-1.0, min(1.0, score)), 3),
+            "score_evidence": primary.get("score_components"),
+            "indicator_params": {"ma": [20, 50, 200], "rsi": 14, "macd": [12, 26, 9], "atr": 14, "bollinger": [20, 2]},
             "assets": assets,
         }
     )

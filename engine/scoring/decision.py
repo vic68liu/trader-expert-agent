@@ -260,8 +260,17 @@ def _assessments(reports: Mapping[str, Mapping[str, Any]]) -> dict[str, Any]:
         report = reports.get(agent) or {}
         field, score_field = fields[agent]
         summary = report.get(field)
+        status = report.get("status", "unavailable")
+        if agent == "risk":
+            analysis_status = "insufficient_data" if report.get("risk_decision") == "INSUFFICIENT_DATA" else "complete"
+        elif agent == "auditor":
+            audit_value = report.get("audit_result")
+            analysis_status = "failed" if audit_value == "FAIL" else "research_only" if audit_value in ("CONDITIONAL_PASS", "INSUFFICIENT_DATA") else "complete"
+        else:
+            analysis_status = "insufficient_data" if status == "insufficient_data" else "complete"
         entry: dict[str, Any] = {
-            "status": report.get("status", "unavailable"),
+            "status": status,
+            "analysis_status": analysis_status,
             "summary": summary if not isinstance(summary, Mapping) else summary.get("daily"),
             "confidence": report.get("confidence"),
         }
@@ -316,10 +325,12 @@ def run_decision(
         critical_issues.append("RISK_PORTFOLIO_HISTORY_MISSING")
     if audit_gate == "FAIL":
         critical_issues.append("STRATEGY_AUDIT_FAILED")
+    if (reports.get("liquidity") or {}).get("status") == "insufficient_data":
+        critical_issues.append("LIQUIDITY_DATA_INSUFFICIENT")
     critical_validation_status = "FAIL" if critical_issues else "PASS"
-    if data_gate == "FAIL" or risk_gate == "INSUFFICIENT_DATA" or audit_gate == "FAIL":
+    if critical_issues or data_gate == "FAIL" or risk_gate == "INSUFFICIENT_DATA" or audit_gate == "FAIL":
         decision_eligibility = "BLOCKED"
-    elif critical_issues or data_gate == "CONDITIONAL":
+    elif data_gate == "CONDITIONAL":
         decision_eligibility = "RESTRICTED"
     else:
         decision_eligibility = "FULL"
@@ -464,7 +475,10 @@ def run_decision(
         "critical_validation_status": critical_validation_status,
         "decision_eligibility": decision_eligibility,
         "overall_data_quality_score": round(validation.quality_score, 4),
-        "candidate": candidate,
+        "candidate": None if decision_eligibility == "BLOCKED" else candidate,
+        "candidate_status": "NOT_AUTHORIZED" if decision_eligibility == "BLOCKED" else "AUTHORIZED",
+        "diagnostic_score": round(weighted, 4),
+        "score_is_diagnostic": decision_eligibility == "BLOCKED",
         "weights": base_weights,
         "effective_weights": {name: round(value, 4) for name, value in effective_weights.items()},
         "dimension_scores": scores,

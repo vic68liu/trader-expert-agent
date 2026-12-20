@@ -167,6 +167,8 @@ def _kpis(decision: Mapping[str, Any], validation: Mapping[str, Any]) -> str:
         ("Audit gate", _badge(decision.get("audit_gate"), decision.get("audit_gate")), ""),
         ("Completeness", _e(validation.get("completeness")), ""),
         ("Quality score", _e(validation.get("quality_score")), ""),
+        ("Evidence", _e(decision.get("evidence_completeness")), ""),
+        ("Eligibility", _badge(decision.get("decision_eligibility"), decision.get("decision_eligibility")), ""),
     ]
     return "".join(
         f"<div class='kpi'><div class='kpi-label'>{_e(label)}</div><div class='kpi-value'>{value}</div></div>"
@@ -285,7 +287,7 @@ def _agent_card(agent: str, report: Mapping[str, Any]) -> str:
   <summary>
     <span class='agent-name'>{_e(agent.title())} agent</span>
     {_badge(status, status)}
-    <span class='agent-conf'>confidence {conf}</span>
+    <span class='agent-conf'>analysis {_e(report.get('analysis_status') or status)} · confidence {conf}</span>
     <span class='agent-headline'>{_e(_fmt(headline, 160))}</span>
   </summary>
   <div class='agent-body'>
@@ -533,7 +535,13 @@ def build_full_report(
 
   <section class="panel" id="aqa">
     <h2>Agent quality assurance {_badge((result.get('aqa') or {}).get('status'))}</h2>
-    {_table(['Check', 'Status', 'Detail'], [[item.get('check'), item.get('status'), item.get('detail')] for item in (result.get('aqa') or {}).get('checks', []) if isinstance(item, Mapping)])}
+    {_table(['Layer', 'Result'], [
+        ['Technical validation', (result.get('aqa') or {}).get('technical_validation')],
+        ['Business validation', (result.get('aqa') or {}).get('business_validation')],
+        ['Investment eligibility', (result.get('aqa') or {}).get('investment_eligibility')],
+        ['Overall', (result.get('aqa') or {}).get('overall_status')],
+    ])}
+    {_table(['Check', 'Layer', 'Status', 'Detail'], [[item.get('check'), item.get('layer'), item.get('status'), item.get('detail')] for item in (result.get('aqa') or {}).get('checks', []) if isinstance(item, Mapping)])}
   </section>
 
   <section class="panel" id="appendix">

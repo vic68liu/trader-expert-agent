@@ -155,6 +155,20 @@
       "unit": "percent",
       "frequency": "monthly",
       "transform": "yoy"
+    },
+    {
+      "field": "data.liquidity.reverse_repo",
+      "id": "RRPONTSYD",
+      "unit": "USD_billions",
+      "frequency": "daily",
+      "transform": "latest"
+    },
+    {
+      "field": "data.liquidity.treasury_general_account",
+      "id": "WTREGEN",
+      "unit": "USD_millions",
+      "frequency": "weekly",
+      "transform": "latest"
     }
   ],
   "history": [

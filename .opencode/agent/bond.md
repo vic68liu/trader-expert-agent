@@ -79,5 +79,6 @@ Your output is an independent fixed-income assessment for the Investment Decisio
 - **FR-018** — never fabricate yields or spreads; mark unknown real yields as null.
 - **FR-022** — report curve slope/percentile/movement, 10Y-3M, real yields, breakevens and the exact credit series; duration needs more than one falling yield.
 - **FR-037** — reconcile `spread_change_bps = (current − prior) × 100`; verify bull/bear from 2Y and 10Y changes, otherwise mark movement `UNVERIFIED`; confidence must be evidence-based and capped.
+- **FR-045** — show current/prior 10Y and 2Y yields explicitly; without both prior yields, movement classification is UNVERIFIED.
 
 Requirements and change rules: `docs/requirements.md`, `docs/traceability.md`.

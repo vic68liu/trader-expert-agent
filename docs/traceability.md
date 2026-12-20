@@ -45,6 +45,13 @@ Maps requirements (`docs/requirements.md`) to implementation, tests and artifact
 | FR-039 | `engine/agents/liquidity.py` | `tests/test_v12_reliability.py` |
 | FR-040 | `engine/aqa/aqa.py` | `tests/test_aqa.py`, `tests/test_v12_reliability.py` |
 | FR-041 | `engine/agents/risk.py` | `tests/test_v12_reliability.py` |
+| FR-042 | `engine/agents/liquidity.py` | `tests/test_v13_integrity.py` |
+| FR-043 | `engine/scoring/decision.py` | `tests/test_v13_integrity.py` |
+| FR-044 | `engine/aqa/aqa.py` | `tests/test_v13_integrity.py` |
+| FR-045 | `engine/agents/bond.py` | `tests/test_v13_integrity.py` |
+| FR-046 | `engine/agents/technical.py` | `tests/test_v13_integrity.py` |
+| FR-047 | `engine/agents/auditor.py` | `tests/test_v13_integrity.py` |
+| FR-048 | `engine/reporting/report.py`, `engine/reporting/full.py` | `tests/test_v13_integrity.py` |
 | FR-019 | `AGENTS.md`, agent prompts | report footers/disclaimers |
 | NFR-001 | stdlib runtime; optional `akshare`/`dev` extras | `pyproject.toml` |
 | NFR-002 | deterministic engine + fixtures | `tests/`, `data/samples/generate_sample.py` |

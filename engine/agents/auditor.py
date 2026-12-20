@@ -115,6 +115,16 @@ def analyze(snapshot: Mapping[str, Any]) -> dict[str, Any]:
             )
             backtest.update(
                 {
+                    "start_date": bars[0].get("date") if bars else None,
+                    "end_date": bars[-1].get("date") if bars else None,
+                    "bars": len(prices),
+                    "cost_bps": params.get("cost_bps", 5),
+                    "slippage": "not_modeled",
+                    "benchmark": "not_supplied",
+                    "in_sample": "not_separated",
+                    "out_of_sample": "not_available",
+                    "walk_forward": "not_available",
+                    "market_regimes": "not_tested",
                     "cagr": stats["cagr"],
                     "sharpe": stats["sharpe"],
                     "sortino": stats["sortino"],

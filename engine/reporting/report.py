@@ -24,6 +24,7 @@ FRED_SERIES = {
     "credit_spread": "BAMLH0A0HYM2",
     "credit_spread_ig": "BAMLC0A0CM",
     "dxy": "DTWEXBGS",
+    "usd_broad_index": "DTWEXBGS",
     "usdcny": "DEXCHUS",
     "m2": "M2SL",
     "fed_balance_sheet": "WALCL",
@@ -49,7 +50,39 @@ def _source_references(reports: Mapping[str, Any]) -> list[dict[str, Any]]:
     return [{"field": field, "source": source, "url": url} for field, source, url in sorted(seen)]
 
 
-def build_report(result: Mapping[str, Any], report_type: str = "daily_global_market") -> dict[str, Any]:
+def _provenance(snapshot: Mapping[str, Any] | None) -> list[dict[str, Any]]:
+    if not snapshot:
+        return []
+    data = snapshot.get("data") if isinstance(snapshot.get("data"), Mapping) else {}
+    rows: list[dict[str, Any]] = []
+    for section in ("macro", "bonds", "liquidity", "commodities"):
+        values = data.get(section) if isinstance(data.get(section), Mapping) else {}
+        for name, metric in values.items():
+            if name == "history" or not isinstance(metric, Mapping):
+                continue
+            rows.append(
+                {
+                    "field": f"data.{section}.{name}",
+                    "value": metric.get("value"),
+                    "observation_date": metric.get("observation_date"),
+                    "source": metric.get("source"),
+                    "url": (
+                        f"https://fred.stlouisfed.org/series/{FRED_SERIES[name]}"
+                        if name in FRED_SERIES
+                        else None
+                    ),
+                    "unit": metric.get("unit"),
+                    "frequency": metric.get("frequency"),
+                }
+            )
+    return rows
+
+
+def build_report(
+    result: Mapping[str, Any],
+    report_type: str = "daily_global_market",
+    snapshot: Mapping[str, Any] | None = None,
+) -> dict[str, Any]:
     decision = result.get("decision") or {}
     reports = result.get("reports") or {}
     validation = result.get("validation") or {}
@@ -76,6 +109,13 @@ def build_report(result: Mapping[str, Any], report_type: str = "daily_global_mar
         "risk_assessment": reports.get("risk", {}),
         "audit": reports.get("auditor", {}),
         "data_quality": validation,
+        "evidence_completeness": decision.get("evidence_completeness"),
+        "critical_validation_status": decision.get("critical_validation_status"),
+        "decision_eligibility": decision.get("decision_eligibility"),
+        "candidate": decision.get("candidate"),
+        "candidate_status": decision.get("candidate_status"),
+        "diagnostic_score": decision.get("diagnostic_score"),
+        "data_provenance": _provenance(snapshot),
         "opportunities": decision.get("opportunities", []),
         "scenarios": decision.get("scenarios", {}),
         "final_recommendations": decision.get("opportunities", []),
@@ -137,6 +177,9 @@ def render_markdown(report: Mapping[str, Any], result: Mapping[str, Any] | None 
                 ("Source reliability", components.get("source")),
                 ("Calculation validity", components.get("calculation")),
                 ("Timestamp consistency", components.get("timestamp")),
+                ("Evidence completeness", report.get("evidence_completeness")),
+                ("Critical validation", report.get("critical_validation_status")),
+                ("Decision eligibility", report.get("decision_eligibility")),
             ]
         )
     )
@@ -156,17 +199,17 @@ def render_markdown(report: Mapping[str, Any], result: Mapping[str, Any] | None 
     lines.append("## 3. Agent Assessments")
     lines.append("")
     assessments = decision.get("agent_assessments", {})
-    lines.append("| Agent | Status | Summary | Confidence | Score |")
-    lines.append("| --- | --- | --- | --- | --- |")
+    lines.append("| Agent | Execution | Analysis | Summary | Confidence | Score |")
+    lines.append("| --- | --- | --- | --- | --- | --- |")
     for agent, info in assessments.items():
         lines.append(
-            f"| {agent} | {info.get('status')} | {_fmt(info.get('summary'))} | {_fmt(info.get('confidence'))} | {_fmt(info.get('score'))} |"
+            f"| {agent} | {info.get('status')} | {info.get('analysis_status')} | {_fmt(info.get('summary'))} | {_fmt(info.get('confidence'))} | {_fmt(info.get('score'))} |"
         )
     lines.append("")
 
     section_map = [
         ("4. Macro Outlook", "macro", ["economic_regime", "global_outlook", "market_implications"]),
-        ("5. Liquidity", "liquidity", ["liquidity_regime", "dxy_trend", "capital_flows"]),
+        ("5. Liquidity", "liquidity", ["liquidity_regime", "usd_broad_trend", "liquidity_score", "liquidity_calculation_status", "eligible_components", "capital_flows"]),
         ("6. Bonds", "bond", ["yield_curve", "real_yields", "duration_outlook", "credit_conditions"]),
         ("7. Equities", "equity", ["market_outlook", "sector_analysis"]),
         ("8. Technical", "technical", ["ticker", "trend", "momentum", "volatility", "support_levels", "resistance_levels"]),
@@ -254,6 +297,9 @@ def render_markdown(report: Mapping[str, Any], result: Mapping[str, Any] | None 
     lines.append("## 14. Final Recommendation")
     lines.append("")
     lines.append(f"**{decision.get('decision', 'n/a')}**")
+    lines.append("")
+    lines.append(f"- Candidate: {report.get('candidate')} ({report.get('candidate_status')})")
+    lines.append(f"- Diagnostic score: {report.get('diagnostic_score')} (not a trade signal)")
     if report.get("no_actionable_trade"):
         lines.append("")
         lines.append("**NO ACTIONABLE TRADE** under the current gates.")
@@ -270,7 +316,24 @@ def render_markdown(report: Mapping[str, Any], result: Mapping[str, Any] | None 
     monitoring = report.get("monitoring_requirements", [])
     lines.append(", ".join(monitoring) if monitoring else "n/a")
     lines.append("")
-    lines.append("## 16. Source References")
+    lines.append("## 16. Data Provenance")
+    lines.append("")
+    provenance = report.get("data_provenance", []) or []
+    if provenance:
+        lines.append("| Field | Value | As of | Source | Unit | Freq |")
+        lines.append("| --- | --- | --- | --- | --- | --- |")
+        for item in provenance:
+            source = item.get("source")
+            if item.get("url"):
+                source = f"[{source}]({item.get('url')})"
+            lines.append(
+                f"| {item.get('field')} | {_fmt(item.get('value'))} | {item.get('observation_date')} | "
+                f"{source} | {item.get('unit')} | {item.get('frequency')} |"
+            )
+    else:
+        lines.append("No provenance supplied.")
+    lines.append("")
+    lines.append("## 17. Source References")
     lines.append("")
     for reference in report.get("source_references", []) or []:
         if isinstance(reference, dict):
@@ -278,7 +341,7 @@ def render_markdown(report: Mapping[str, Any], result: Mapping[str, Any] | None 
             label = f"[{reference.get('source')}]({url})" if url else reference.get("source")
             lines.append(f"- {reference.get('field')}: {label}")
     lines.append("")
-    lines.append("## 17. Agent Quality Assurance")
+    lines.append("## 18. Agent Quality Assurance")
     lines.append("")
     aqa = report.get("aqa") or {}
     lines.append(f"**Status:** {aqa.get('status', 'n/a')}")

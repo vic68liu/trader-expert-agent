@@ -216,9 +216,10 @@ in `data/ftea.db`, and a ledger record. `--no-trade` skips the default sizing pl
 python -m engine aqa --result reports/run.json
 ```
 
-AQA deterministically validates gate consistency, score arithmetic, risk arithmetic
-(quantity/notional/risk/utilization), report consistency and evidence/status integrity.
-It never asks another LLM to judge correctness.
+AQA deterministically validates three layers: technical (schema/arithmetic/report sync),
+business (gates, liquidity eligibility, risk budget, bond spread, USD identity, audit)
+and investment eligibility (critical issues, candidate null when blocked). A critical
+validation failure makes AQA FAIL. It never asks another LLM to judge correctness.
 
 ### Full report and database
 

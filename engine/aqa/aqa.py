@@ -151,16 +151,73 @@ def run_aqa(result: Mapping[str, Any]) -> dict[str, Any]:
                decision.get("critical_validation_status") == "FAIL" and decision.get("decision_eligibility") != "FULL",
                f"critical={decision.get('critical_issues')}, status={decision.get('critical_validation_status')}, eligibility={decision.get('decision_eligibility')}")
 
+    if decision.get("decision_eligibility") == "BLOCKED":
+        _check(checks, "candidate_null_when_blocked",
+               decision.get("candidate") is None and decision.get("candidate_status") == "NOT_AUTHORIZED",
+               f"candidate={decision.get('candidate')}, status={decision.get('candidate_status')}")
+
+    _check(checks, "critical_validation_status",
+           decision.get("critical_validation_status") != "FAIL",
+           f"critical_validation_status={decision.get('critical_validation_status')}, critical={decision.get('critical_issues')}")
+
+    liquidity = reports.get("liquidity") or {}
+    if liquidity:
+        if liquidity.get("status") == "insufficient_data":
+            _check(checks, "liquidity_eligibility",
+                   liquidity.get("liquidity_score") is None
+                   and liquidity.get("liquidity_regime") == "unknown"
+                   and liquidity.get("liquidity_calculation_status") == "INSUFFICIENT_DATA",
+                   f"score={liquidity.get('liquidity_score')}, regime={liquidity.get('liquidity_regime')}, status={liquidity.get('liquidity_calculation_status')}")
+        eligible = liquidity.get("eligible_components") or []
+        score = liquidity.get("liquidity_score")
+        contributions = [
+            item.get("contribution_to_score")
+            for item in (liquidity.get("component_assessment") or {}).values()
+            if isinstance(item, Mapping) and item.get("eligible")
+        ]
+        if score is not None and contributions:
+            recomputed = max(-1.0, min(1.0, sum(value or 0.0 for value in contributions)))
+            _check(checks, "liquidity_score_recompute", _close(float(score), recomputed, 0.01),
+                   f"score={score}, recomputed={round(recomputed, 4)}, eligible={eligible}")
+
     report_obj = result.get("report") if isinstance(result.get("report"), Mapping) else {}
     report_aqa = report_obj.get("aqa") if isinstance(report_obj.get("aqa"), Mapping) else {}
     if report_aqa:
         _check(checks, "aqa_report_sync", report_aqa.get("status") == (result.get("aqa") or {}).get("status"),
                f"report={report_aqa.get('status')}, aqa={(result.get('aqa') or {}).get('status')}")
 
+    technical_names = {"score_arithmetic", "risk_arithmetic", "risk_budget_basis", "report_decision_consistency", "report_no_action", "aqa_report_sync"}
+    eligibility_prefixes = ("candidate_", "critical_", "equity_evidence", "opportunity_consistency", "no_actionable")
+    for item in checks:
+        name = item["check"]
+        if name in technical_names:
+            item["layer"] = "technical"
+        elif name == "critical_validation_status":
+            item["layer"] = "business"
+        elif name.startswith(eligibility_prefixes):
+            item["layer"] = "eligibility"
+        else:
+            item["layer"] = "business"
+
+    technical_fail = any(item["status"] == "FAIL" and item["layer"] == "technical" for item in checks)
+    business_fail = any(item["status"] == "FAIL" and item["layer"] == "business" for item in checks)
+    eligibility_blocked = (
+        decision.get("decision_eligibility") == "BLOCKED"
+        or decision.get("critical_validation_status") == "FAIL"
+    )
+    technical_validation = "FAIL" if technical_fail else "PASS"
+    business_validation = "FAIL" if business_fail else "PASS"
+    investment_eligibility = "BLOCKED" if eligibility_blocked else "ELIGIBLE"
+    overall = "FAIL" if (technical_fail or business_fail or eligibility_blocked) else "PASS"
+
     failures = [item for item in checks if item["status"] == "FAIL"]
     critical = [item["check"] for item in failures]
     return {
-        "status": "FAIL" if failures else "PASS",
+        "status": overall,
+        "technical_validation": technical_validation,
+        "business_validation": business_validation,
+        "investment_eligibility": investment_eligibility,
+        "overall_status": overall,
         "checks": checks,
         "critical_issues": critical,
     }

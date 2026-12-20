@@ -13,6 +13,7 @@ from ..contracts import (
     add_observation,
     completeness,
     new_report,
+    parse_datetime,
     read_metric,
 )
 from ._helpers import liquidity_history, recent_change
@@ -37,6 +38,7 @@ def _trend(series: list[float]) -> str:
 
 def analyze(snapshot: Mapping[str, Any]) -> dict[str, Any]:
     report = new_report("liquidity_agent", snapshot)
+    reference = parse_datetime(snapshot.get("timestamp"))
     usd_index = read_metric(snapshot, "data.liquidity.usd_broad_index")
     if usd_index.missing:
         usd_index = read_metric(snapshot, "data.liquidity.dxy")
@@ -63,18 +65,6 @@ def analyze(snapshot: Mapping[str, Any]) -> dict[str, Any]:
     tga_change = recent_change(tga_hist, LOOKBACK) if tga_hist else None
     m2_change = recent_change(m2_hist, LOOKBACK) if m2_hist else None
 
-    if fed_change is not None:
-        score += 0.35 * _clamp(fed_change / 5.0)
-    if usd_change is not None:
-        score -= 0.25 * _clamp(usd_change / 3.0)
-    if rrp_change is not None:
-        score -= 0.15 * _clamp(rrp_change / 10.0)
-    if tga_change is not None:
-        score -= 0.15 * _clamp(tga_change / 10.0)
-    if m2_change is not None:
-        score += 0.10 * _clamp(m2_change / 2.0)
-    score = _clamp(score)
-
     components.update(
         {
             "fed_balance_sheet_change_pct": None if fed_change is None else round(fed_change, 2),
@@ -93,6 +83,7 @@ def analyze(snapshot: Mapping[str, Any]) -> dict[str, Any]:
         denominator: float,
         positive: str,
         negative: str,
+        reference=None,
     ) -> dict[str, Any]:
         current = history[-1] if history else spot.number()
         previous = history[-1 - LOOKBACK] if len(history) > LOOKBACK else None
@@ -106,9 +97,21 @@ def analyze(snapshot: Mapping[str, Any]) -> dict[str, Any]:
         source = spot.source or ("FRED history" if history else None)
         if source is None:
             status = "MISSING_SOURCE"
+        observed = parse_datetime(spot.observation_date)
+        age_days = None if observed is None or reference is None else round((reference - observed).total_seconds() / 86400.0, 1)
+        is_stale = age_days is not None and age_days > 5
         if status == "OK" and spot.observation_date is None:
             status = "INSUFFICIENT_DATA"
-        contribution = None if change_pct is None else round(weight * _clamp(change_pct / denominator), 4)
+        if status == "OK" and is_stale:
+            status = "STALE"
+        eligible = (
+            status == "OK"
+            and current is not None
+            and previous is not None
+            and spot.observation_date is not None
+            and source is not None
+        )
+        contribution = round(weight * _clamp(change_pct / denominator), 4) if eligible and change_pct is not None else None
         return {
             "indicator": indicator,
             "current_value": current,
@@ -117,22 +120,39 @@ def analyze(snapshot: Mapping[str, Any]) -> dict[str, Any]:
             "change_pct": change_pct,
             "observation_date": spot.observation_date,
             "source": source,
+            "age_days": age_days,
+            "is_stale": is_stale,
+            "eligible": eligible,
+            "weight": abs(weight),
             "contribution_to_score": contribution,
             "calculation_status": status,
             "assessment": "unknown" if change_pct is None else (positive if change_pct > 0 else negative),
         }
 
     component_assessment = {
-        "central_bank": _detail("fed_balance_sheet", fed_hist, fed_bs, 0.35, 5.0, "expanding (supportive)", "contracting (tightening)"),
-        "usd": _detail("usd_broad_index", usd_hist, usd_index, -0.25, 3.0, "tightening (risk-negative)", "easing (risk-positive)"),
-        "reverse_repo": _detail("reverse_repo", rrp_hist, rrp, -0.15, 10.0, "draining reserves (tightening)", "releasing cash (supportive)"),
-        "treasury_general_account": _detail("treasury_general_account", tga_hist, tga, -0.15, 10.0, "draining reserves (tightening)", "adding reserves (supportive)"),
-        "m2": _detail("m2", m2_hist, m2, 0.10, 2.0, "expanding (supportive)", "contracting (tightening)"),
+        "central_bank": _detail("fed_balance_sheet", fed_hist, fed_bs, 0.35, 5.0, "expanding (supportive)", "contracting (tightening)", reference),
+        "usd": _detail("usd_broad_index", usd_hist, usd_index, -0.25, 3.0, "tightening (risk-negative)", "easing (risk-positive)", reference),
+        "reverse_repo": _detail("reverse_repo", rrp_hist, rrp, -0.15, 10.0, "draining reserves (tightening)", "releasing cash (supportive)", reference),
+        "treasury_general_account": _detail("treasury_general_account", tga_hist, tga, -0.15, 10.0, "draining reserves (tightening)", "adding reserves (supportive)", reference),
+        "m2": _detail("m2", m2_hist, m2, 0.10, 2.0, "expanding (supportive)", "contracting (tightening)", reference),
     }
     missing_components = [name for name, item in component_assessment.items() if item["calculation_status"] != "OK"]
     component_issues = {
         name: item["calculation_status"] for name, item in component_assessment.items() if item["calculation_status"] != "OK"
     }
+    eligible_components = [name for name, item in component_assessment.items() if item["eligible"]]
+    coverage = sum(item["weight"] for item in component_assessment.values() if item["eligible"])
+    if len(eligible_components) < 3 or coverage < 0.5:
+        score = None
+        calculation_status = "INSUFFICIENT_DATA"
+    else:
+        score = _clamp(sum(item["contribution_to_score"] or 0.0 for item in component_assessment.values()))
+        calculation_status = "OK"
+    if calculation_status != "OK":
+        report.status = "insufficient_data"
+        report.limitations.append(
+            "liquidity score not computed: fewer than 3 eligible components or coverage below 50%"
+        )
 
     has_flows = any(value is not None for value in components.values())
     path_completeness = completeness(
@@ -144,16 +164,15 @@ def analyze(snapshot: Mapping[str, Any]) -> dict[str, Any]:
         ],
         snapshot,
     )
-    report.confidence = round(
-        max(
-            0.0,
-            0.3
-            + 0.4 * path_completeness
-            + 0.25 * (1.0 if has_flows else 0.0)
-            - 0.05 * len(missing_components),
-        ),
-        2,
+    confidence = (
+        0.3
+        + 0.4 * path_completeness
+        + 0.25 * (1.0 if has_flows else 0.0)
+        - 0.05 * len(missing_components)
     )
+    if calculation_status != "OK":
+        confidence = min(confidence, 0.20)
+    report.confidence = round(max(0.0, confidence), 2)
     report.data_quality = "verified" if has_flows and path_completeness == 1.0 else "partial"
     if missing_components:
         report.limitations.append(f"missing liquidity components: {', '.join(missing_components)}")
@@ -168,7 +187,11 @@ def analyze(snapshot: Mapping[str, Any]) -> dict[str, Any]:
             f"{component_assessment['treasury_general_account']['assessment']}."
         )
 
-    if score > 0.15:
+    score_value = 0.0 if score is None else score
+    score_text = "n/a" if score is None else f"{score:+.2f}"
+    if score is None:
+        regime = "unknown"
+    elif score > 0.15:
         regime = "expanding"
     elif score < -0.15:
         regime = "contracting"
@@ -176,7 +199,7 @@ def analyze(snapshot: Mapping[str, Any]) -> dict[str, Any]:
         regime = "neutral"
 
     usd_trend = _trend(usd_hist) if usd_hist else "unknown"
-    usd_liquidity = DIRECTION_POSITIVE if score > 0.15 else DIRECTION_NEGATIVE if score < -0.15 else DIRECTION_NEUTRAL
+    usd_liquidity = DIRECTION_POSITIVE if score is not None and score > 0.15 else DIRECTION_NEGATIVE if score is not None and score < -0.15 else DIRECTION_NEUTRAL
 
     implications = {
         "equities": DIRECTION_POSITIVE if regime == "expanding" else DIRECTION_NEGATIVE if regime == "contracting" else DIRECTION_NEUTRAL,
@@ -195,7 +218,7 @@ def analyze(snapshot: Mapping[str, Any]) -> dict[str, Any]:
         report.findings.append("Insufficient liquidity history for a confident regime call.")
     else:
         report.findings.append(
-            f"Liquidity regime: {regime}; USD trend: {usd_trend}; composite liquidity score {score:+.2f}."
+            f"Liquidity regime: {regime}; USD trend: {usd_trend}; composite liquidity score {"n/a" if score is None else f"{score:+.2f}"}."
         )
 
     add_evidence(
@@ -204,18 +227,21 @@ def analyze(snapshot: Mapping[str, Any]) -> dict[str, Any]:
         calculation=(
             f"fed={components['fed_balance_sheet_change_pct']}, usd_broad={components['usd_broad_change_pct']}, "
             f"rrp={components['reverse_repo_change_pct']}, tga={components['treasury_general_account_change_pct']} "
-            f"-> score={score:+.2f}"
+            f"-> score={score_text}"
         ),
     )
 
     report.risks.append("A single liquidity indicator can give a misleading signal; confirm across dimensions.")
     report.watch_indicators.extend(["usd_broad_index", "fed_balance_sheet", "reverse_repo", "treasury_general_account"])
 
-    risk_level = "elevated" if regime == "contracting" else "low" if regime == "expanding" else "moderate"
+    risk_level = "unknown" if regime == "unknown" else "elevated" if regime == "contracting" else "low" if regime == "expanding" else "moderate"
 
     report.extra.update(
         {
             "liquidity_regime": regime,
+            "liquidity_calculation_status": calculation_status,
+            "eligible_components": eligible_components,
+            "coverage": round(coverage, 3),
             "usd_liquidity": usd_liquidity,
             "usd_trend": usd_trend,
             "usd_broad_trend": usd_trend,
@@ -231,7 +257,7 @@ def analyze(snapshot: Mapping[str, Any]) -> dict[str, Any]:
             "capital_flows": capital_flows,
             "market_implications": implications,
             "risk_level": risk_level,
-            "liquidity_score": round(score, 3),
+            "liquidity_score": None if score is None else round(score, 3),
             "components": components,
             "component_assessment": component_assessment,
             "missing_components": missing_components,

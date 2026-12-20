@@ -81,6 +81,8 @@ def analyze(snapshot: Mapping[str, Any]) -> dict[str, Any]:
     spread_hist = [b - a for a, b in zip(two_hist, ten_hist)] if two_hist and ten_hist else []
     spread_percentile = _percentile_rank(spread_hist, spread_hist[-1]) if spread_hist else None
     prior_spread = round(spread_hist[0], 3) if spread_hist else None
+    prior_ten = ten_hist[0] if ten_hist else None
+    prior_two = two_hist[0] if two_hist else None
     comparison_days = max(0, len(spread_hist) - 1)
     spread_change = None
     if spread is not None and prior_spread is not None:
@@ -193,8 +195,13 @@ def analyze(snapshot: Mapping[str, Any]) -> dict[str, Any]:
                 "10y_3m_spread": spread_3m,
                 "comparison_days": comparison_days,
                 "spread_change_bps": None if spread_change is None else round(spread_change * 100, 1),
+                "current_10y_yield": ten,
+                "prior_10y_yield": prior_ten,
+                "current_2y_yield": two,
+                "prior_2y_yield": prior_two,
                 "direction": direction,
                 "percentile": spread_percentile,
+                "slope_movement": slope,
                 "movement": movement,
                 "movement_classification": movement_classification,
             },
