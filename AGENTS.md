@@ -58,6 +58,8 @@ The deterministic Python engine (stdlib only) implements the agents' math and ga
 - `engine/evaluation/` — acceptance-scenario harness for correctness and safety.
 - `engine/narrative/` — guardrailed narrative; external narrators cannot change the decision.
 - `engine/reporting/dashboard.py` — static HTML dashboard.
+- `engine/reporting/full.py` — single HTML with every run output.
+- `engine/store/` — SQLite persistence for runs, reports, snapshots and ledger.
 - `engine/orchestration/scheduler.py` — scheduled analysis cycles.
 - `engine/orchestration/pipeline.py` + `engine/cli.py` — end-to-end run.
 
@@ -80,6 +82,9 @@ python -m engine evaluate
 python -m engine dashboard --result reports/demo_result.json --out reports/dashboard.html
 python -m engine narrate --result reports/demo_result.json --out reports/narrative.md
 python -m engine schedule <snapshot> --portfolio <portfolio> --iterations 1
+python -m engine full-report --result <result.json> --snapshot <snapshot> --out reports/full.html
+python -m engine db save --result <result.json> --snapshot <snapshot> --path data/ftea.db
+python -m engine db list --path data/ftea.db
 python -m unittest discover -s tests -v
 python scripts/validate_schemas.py
 ```

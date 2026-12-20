@@ -17,6 +17,9 @@ python -m unittest discover -s tests -v
 python -m engine evaluate                # acceptance scenarios; exits non-zero on failure
 python -m engine dashboard --result reports/demo_result.json --out reports/dashboard.html
 python -m engine narrate --result reports/demo_result.json --prompt-only
+python -m engine full-report --result reports/demo_result.json --snapshot data/samples/market_snapshot_sample.json --out reports/full.html
+python -m engine db save --result reports/demo_result.json --snapshot data/samples/market_snapshot_sample.json --path data/ftea.db
+python -m engine db list --path data/ftea.db
 python -m engine schedule data/samples/market_snapshot_sample.json --iterations 1
 python data/samples/generate_sample.py   # regenerate deterministic fixtures
 ```
@@ -35,6 +38,8 @@ python data/samples/generate_sample.py   # regenerate deterministic fixtures
 - `engine/evaluation/` — acceptance-scenario harness (correctness, gates, reproducibility).
 - `engine/narrative/` — guardrailed narrative (deterministic or external LLM).
 - `engine/reporting/dashboard.py` — static HTML dashboard.
+- `engine/reporting/full.py` — one self-contained HTML with every run output.
+- `engine/store/` — SQLite persistence (runs, agent reports, snapshots, ledger).
 - `engine/orchestration/scheduler.py` — scheduled cycles (report + ledger).
 - `engine/orchestration/pipeline.py` — runs all agents then the decision engine; renders a report.
 - `engine/cli.py` — `validate`, `analyze`, `demo`, `ledger`, `import`, `fetch-fred`, `fetch-tga`, `evaluate`, `dashboard`, `narrate`, `schedule`, `version`.

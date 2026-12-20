@@ -174,6 +174,24 @@ decision, so an LLM can write prose but cannot change the recommendation. Extern
 narrators are configured with `--narrator-cmd` / `--llm-url` or the `FTEA_*`
 environment variables.
 
+### Full report and database
+
+```bash
+# one self-contained HTML with every agent report, the snapshot, ledger and raw JSON
+python -m engine full-report --result reports/run.json --snapshot snapshot.json \
+    --ledger data/ledger --out reports/run_full.html
+
+# persist runs to SQLite (also available as: analyze ... --db data/ftea.db)
+python -m engine db init --path data/ftea.db
+python -m engine db save --result reports/run.json --snapshot snapshot.json \
+    --ledger data/ledger --path data/ftea.db
+python -m engine db list --path data/ftea.db
+python -m engine db show <run_id> --path data/ftea.db
+```
+
+The database schema stores snapshots, runs, per-agent reports, conflicts, opportunities
+and ledger records, each with queryable summary columns plus the full JSON payload.
+
 ### CI
 
 `.github/workflows/ci.yml` runs, on Python 3.10–3.12: the unit suite, the acceptance
@@ -198,8 +216,10 @@ sample snapshot, the decision and every agent report against the JSON schemas).
 | `engine/evaluation/` | Acceptance-scenario harness (correctness, gates, reproducibility) |
 | `engine/narrative/` | Guardrailed narrative (deterministic or external LLM) |
 | `engine/reporting/dashboard.py` | Static HTML monitoring dashboard |
+| `engine/reporting/full.py` | One self-contained HTML with every run output |
+| `engine/store/` | SQLite persistence for runs, reports, snapshots and ledger |
 | `engine/orchestration/scheduler.py` | Scheduled analysis cycles |
-| `engine/cli.py` | `validate`, `analyze`, `demo`, `ledger`, `import`, `fetch-fred`, `fetch-tga`, `evaluate`, `dashboard`, `narrate`, `schedule`, `version` |
+| `engine/cli.py` | `validate`, `analyze`, `demo`, `ledger`, `import`, `fetch-*`, `evaluate`, `dashboard`, `full-report`, `db`, `narrate`, `schedule`, `version` |
 | `config/` | Scoring weights/thresholds and risk/data limits |
 | `data/samples/` | Deterministic fixtures + `generate_sample.py` |
 | `scripts/validate_schemas.py` | Schema + pipeline validation for CI |
