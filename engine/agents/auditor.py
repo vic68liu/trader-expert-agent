@@ -59,6 +59,8 @@ def analyze(snapshot: Mapping[str, Any]) -> dict[str, Any]:
         "sortino": None,
         "max_drawdown": None,
         "profit_factor": None,
+        "win_rate": None,
+        "trades": None,
     }
     primary_strategy: str | None = None
     checked = 0
