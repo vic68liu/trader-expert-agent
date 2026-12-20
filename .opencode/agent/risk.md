@@ -88,6 +88,7 @@ Your output is an independent risk assessment for the Investment Decision Engine
 - **FR-006** — size positions from capital, stop distance and risk budget; compute drawdown, VaR/ES, correlation, concentration and stress scenarios.
 - **FR-006 (veto)** — hard-limit violations produce `REJECTED` and cannot be overridden by positive scores.
 - **FR-005b** — if capital/positions are missing, return `INSUFFICIENT_DATA` rather than inventing a book.
-- **FR-018a** — the 159659 book is illustrative: a 1% risk budget with a 1.7% stop implies a 58.7% position and is vetoed by the 10% cap; size down or widen the stop.
+- **FR-018a** — the 159659 book is illustrative; flag assumed capital explicitly.
+- **FR-025** — size cap-aware and transparently: report risk-based vs cap-based quantity, binding constraint and risk-budget utilization. Missing portfolio ⇒ `INSUFFICIENT_DATA`; approval is authorization, not a bullish signal.
 
 Requirements and change rules: `docs/requirements.md`, `docs/traceability.md`.

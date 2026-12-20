@@ -62,17 +62,36 @@ def analyze(snapshot: Mapping[str, Any]) -> dict[str, Any]:
     cpi = read_metric(snapshot, "data.macro.us_cpi_yoy")
     unemployment = read_metric(snapshot, "data.macro.us_unemployment")
     fed = read_metric(snapshot, "data.macro.fed_funds_rate")
-    for metric in (gdp, cpi, unemployment, fed):
+    core_pce = read_metric(snapshot, "data.macro.us_core_pce_yoy")
+    ecb = read_metric(snapshot, "data.macro.ecb_rate")
+    boj = read_metric(snapshot, "data.macro.boj_rate")
+    for metric in (gdp, cpi, unemployment, fed, core_pce, ecb, boj):
         add_observation(report, metric)
 
     score = completeness(REQUIRED, snapshot)
-    report.confidence = round(0.4 + 0.55 * score, 2)
     report.data_quality = "verified" if score == 1.0 else "partial"
 
     gdp_value = gdp.number()
     cpi_value = cpi.number()
     unemployment_value = unemployment.number()
     fed_value = fed.number()
+
+    covered = 1 + int(not ecb.missing) + int(not boj.missing)
+    coverage = covered / 4.0
+    gdp_check = "unknown" if gdp_value is None else ("implausible" if gdp_value > 6.0 else "ok")
+    confidence = 0.4 + 0.55 * score
+    if coverage < 1.0:
+        confidence = min(confidence, 0.70)
+        report.limitations.append(
+            f"country coverage incomplete ({covered}/4: US/EU/JP/CN); macro confidence capped at 0.70"
+        )
+    if gdp_check == "implausible":
+        confidence -= 0.15
+        report.limitations.append(
+            f"US GDP yoy {gdp_value:.2f}% is implausible; verify nominal vs real, annualized vs yoy, "
+            "seasonal adjustment and the prior-period base"
+        )
+    report.confidence = round(max(0.0, min(1.0, confidence)), 2)
 
     regime = _growth_regime(gdp_value)
     inflation = _inflation_regime(cpi_value)
@@ -127,7 +146,12 @@ def analyze(snapshot: Mapping[str, Any]) -> dict[str, Any]:
     if unemployment_value is not None:
         report.findings.append(f"US unemployment at {unemployment_value:.1f}%.")
     if real_rate is not None:
-        report.findings.append(f"Approximate real policy rate: {real_rate:.2f}%.")
+        report.findings.append(f"Approximate ex-post real policy rate (headline CPI): {real_rate:.2f}%.")
+        report.limitations.append(
+            "real policy rate is approximate and ex-post; expected real rate and TIPS real yield are distinct"
+        )
+    if not core_pce.missing:
+        report.findings.append(f"US core PCE yoy: {core_pce.number():.2f}%.")
 
     add_evidence(report, "Growth regime derived from GDP growth", gdp, calculation=f"gdp={gdp_value} -> {regime}")
     add_evidence(report, "Inflation regime derived from CPI", cpi, calculation=f"cpi={cpi_value} -> {inflation}")
@@ -143,6 +167,9 @@ def analyze(snapshot: Mapping[str, Any]) -> dict[str, Any]:
     report.extra.update(
         {
             "economic_regime": regime,
+            "country_coverage": round(coverage, 2),
+            "gdp_check": gdp_check,
+            "core_pce_yoy": None if core_pce.missing else core_pce.number(),
             "countries": {
                 "US": {
                     "growth": regime,
@@ -150,6 +177,7 @@ def analyze(snapshot: Mapping[str, Any]) -> dict[str, Any]:
                     "monetary_policy": policy,
                     "unemployment": unemployment_value,
                     "real_policy_rate": None if real_rate is None else round(real_rate, 2),
+                    "real_policy_rate_approx": True,
                 }
             },
             "global_outlook": outlook,

@@ -79,5 +79,6 @@ Your output is an independent technical assessment for the Investment Decision E
 - **FR-004** — analyze daily, weekly and monthly trends; a 1-day z-score is not a trend signal (lesson from the 159659 audit).
 - **FR-007** — indicators must be reproducible by deterministic functions for the auditor.
 - **FR-018a** — real price history is required; without it return `insufficient_data` rather than a view.
+- **FR-026** — conditions must be logically valid: never exit on an already-breached MA200, never buy a pullback in a bearish trend, and never treat RSI oversold in a downtrend as a buy.
 
 Requirements and change rules: `docs/requirements.md`, `docs/traceability.md`.

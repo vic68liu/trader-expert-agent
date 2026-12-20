@@ -127,5 +127,10 @@ Your objective is disciplined, evidence-based, risk-adjusted investment decision
 - **FR-012 / FR-012a / FR-013 / FR-014** — every run can produce the same full HTML page and is persisted by `run_date`; scheduled cycles do this automatically.
 - **FR-019** — human approval is mandatory before execution.
 - **FR-020** — a new ETF ticker can be onboarded end to end (`etf` command) into the same decision pipeline.
+- **FR-022** — data quality is multidimensional (completeness/freshness/source/calculation/timestamps) with PASS/CONDITIONAL/FAIL.
+- **FR-023** — directional model is macro/liquidity/bond/equity/technical (20/20/15/25/20). Risk and Auditor are gates, not scores; exclude missing dimensions and cap bullish decisions when evidence is missing.
+- **FR-024** — audit separates reproducibility, performance and robustness; <20 trades is RESEARCH_ONLY, never PASS.
+- **FR-025** — risk approval is authorization, not a bullish signal; missing portfolio ⇒ INSUFFICIENT_DATA.
+- **FR-027** — conflicts use the structured protocol (evidence, horizons, causality, unresolved uncertainty, impact); never repeat a generic resolution.
 
-Recorded production call (2026-12-18): **HOLD** (+0.152, confidence 0.559). See `docs/requirements.md` and `docs/traceability.md` for change rules.
+Recorded production call (2026-12-18, v2 engine): **WAIT** (score −0.031; data CONDITIONAL; audit CONDITIONAL_PASS/RESEARCH_ONLY; equity excluded). See `docs/requirements.md` and `docs/traceability.md` for change rules.

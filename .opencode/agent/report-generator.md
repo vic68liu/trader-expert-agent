@@ -87,6 +87,9 @@ The report is an investment research document, not an execution instruction. All
 - **FR-013** — the full HTML and all run data are stored in SQLite keyed by `run_date`; the page must remain exportable (`db export`).
 - **FR-020** — a new ETF entered through `etf` produces the same full HTML page automatically.
 - **FR-021** — the local web UI (`serve`) lets a user type an instrument number and opens the same stored full page; no separate design.
+- **FR-022 / FR-023** — show the quality score/components and which dimensions were excluded; never present structural completeness as full quality.
+- **FR-024 / FR-025** — show audit dimensions (reproducibility/performance/robustness/approval), risk sizing/assumptions and that risk approval is not bullish.
+- **FR-027** — show structured conflicts with evidence, causality, unresolved uncertainty and decision impact; state "NO ACTIONABLE TRADE" when applicable.
 - **FR-019** — presentation only: never change, omit or override the engine decision; include the human-approval disclaimer.
 
 Requirements and change rules: `docs/requirements.md`, `docs/traceability.md`.

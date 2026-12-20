@@ -42,6 +42,12 @@ IDs instead of renumbering.
 | FR-018a | Analysis of the 159659 case must use real data where available: FRED plus Eastmoney (886 bars). Known gaps (valuation, gold spot, actual portfolio) stay explicit. |
 | FR-020 | One-command ETF onboarding: given a ticker, fetch shared FRED macro/liquidity + the instrument's prices (Eastmoney/AkShare/Sina/Yahoo/Stooq or local CSV), derive a reproducible `ma_crossover(20,50)` signal, size a default plan, run all agents, write the standard full HTML, save the run/report to SQLite by `run_date`, and record the ledger. |
 | FR-021 | Local web UI/API (`serve`): enter an instrument number in a browser, run onboarding, redirect to the stored full HTML; expose `POST /api/run`, `GET /report/<run_id>`, `GET /runs`, `GET /health`. Bind `127.0.0.1` only; no authentication. |
+| FR-022 | Multidimensional data quality: `DQ = .30C + .25F + .20S + .15K + .10T` (completeness, freshness, source, calculation validity, timestamp consistency). Expose all components; gate is `PASS` / `CONDITIONAL` / `FAIL`. Structural completeness alone must never imply usable data. |
+| FR-023 | Directional model is five dimensions: macro 20%, liquidity 20%, bond 15%, equity 25%, technical 20%. Risk and Auditor are **gates**, not directional scores. Missing dimensions are excluded and weights renormalized; a bullish candidate is capped by missing equity evidence, CONDITIONAL data, non-PASS audit, or unresolved conflicts. |
+| FR-024 | The Auditor separates signal reproducibility, backtest performance and robustness. Fewer than 20 trades is `INSUFFICIENT`; failed profitability/risk metrics is `FAIL`; overall cannot be `PASS` without sufficient evidence (RESEARCH_ONLY). |
+| FR-025 | Risk sizing is cap-aware and transparent: report risk-based and cap-based quantities, binding constraint, risk-budget utilization and whether capital is assumed. Missing portfolio ⇒ `INSUFFICIENT_DATA`. Risk approval is authorization, never a bullish signal. |
+| FR-026 | Technical conditions must be logically valid: no exit below an already-breached MA200, no pullback buy while the trend is bearish, and RSI oversold in a downtrend is not a buy. |
+| FR-027 | Conflicts use a structured protocol: evidence for both sides, horizon check, causal analysis, conditions for each side, unresolved uncertainty and decision impact. No repeated generic resolution. |
 
 ## 5. Memory, evaluation and reporting
 
@@ -72,11 +78,18 @@ IDs instead of renumbering.
 - 110 tests pass; `evaluate` reports 11/11; schema validation passes.
 - Real 159659 snapshot: FRED + Eastmoney, 886 bars (2026-12-18), completeness 100% with a
   documented gold-index proxy; data gate PARTIAL due to release-lag staleness.
-- Production call: **HOLD** (score +0.152, confidence 0.559). With an illustrative
-  ¥1,000,000 book and a 10% position cap, a conditional breakout plan at 2.336 / stop
-  2.252 sizes to ~33,333 shares (~7.8%, risk ~0.28%). A 1% risk budget is vetoed by the cap.
-- Audit reference signal `ma_crossover(20,50)`: CAGR ~15.0%, Sharpe 0.95, max drawdown
-  −17.7%, 7 trades (small sample).
+- Expert-audit response (v2 decision engine): production call is now **WAIT** (score
+  −0.031, data **CONDITIONAL**, quality 0.938, risk OPEN, audit **CONDITIONAL_PASS /
+  RESEARCH_ONLY**). Equity is excluded for missing valuation/ETF profile, so no new
+  position is authorized. 3 structured conflicts are preserved.
+- Risk sizing is cap-aware (risk-based vs cap-based, utilization, binding constraint);
+  the illustrative ¥1M book is flagged as assumed when used.
+- Audit reference signal `ma_crossover(20,50)`: 7 trades, so performance is
+  INSUFFICIENT and the strategy is RESEARCH_ONLY (not PASS).
+- Technical exits no longer reference an already-breached MA200; bearish trends do not
+  offer pullback buys; RSI oversold in a downtrend is explicitly not a buy.
+- Macro confidence is capped at 0.70 when country coverage is incomplete and GDP 8.04%
+  is flagged as implausible pending series-definition checks.
 - DB `data/ftea.db` holds runs for 2026-12-18, each with its stored HTML page.
 - Local web UI (`python -m engine serve`) lets a user enter an instrument number and
   returns the same stored full page; example onboarded: 510300.

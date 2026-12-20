@@ -84,7 +84,8 @@ Your output is an independent equity assessment for the Investment Decision Engi
 
 - **FR-002a / FR-003** — distinguish trailing vs forward valuation and record the observation date.
 - **FR-004** — separate financial quality, valuation, growth and relative strength.
-- **FR-018a** — if valuation/fundamentals are unavailable (e.g. 159659), return neutral and state the gap; never invent multiples.
+- **FR-018a** — if valuation, growth and ETF profile are unavailable, return `INSUFFICIENT_DATA` with a null score; never assert a neutral zero.
+- **FR-023** — a missing equity dimension is excluded from the directional score and caps a bullish decision at WAIT.
 - **FR-012** — fundamentals feed the weighted decision; missing them lowers confidence.
 
 Requirements and change rules: `docs/requirements.md`, `docs/traceability.md`.

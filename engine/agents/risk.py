@@ -172,34 +172,48 @@ def analyze(
         "recommended_quantity": None,
         "notional": None,
         "portfolio_pct": None,
+        "risk_budget_utilization": None,
+        "binding_constraint": None,
     }
     if isinstance(proposed_trade, Mapping):
         entry = proposed_trade.get("entry")
         stop = proposed_trade.get("stop_loss")
         risk_pct = float(proposed_trade.get("risk_per_trade", limits.get("risk_per_trade", 0.01)))
+        proposed_ticker = str(proposed_trade.get("ticker") or "")
         if isinstance(entry, (int, float)) and isinstance(stop, (int, float)):
             sized = position_size(capital, risk_pct, float(entry), float(stop))
+            stop_distance = abs(float(entry) - float(stop))
+            existing_value = values.get(proposed_ticker, 0.0)
+            cap_value = max(0.0, max_position * capital - existing_value)
+            cap_quantity = cap_value / float(entry) if float(entry) > 0 else 0.0
+            risk_quantity = float(sized["quantity"] or 0.0)
+            if cap_quantity <= 0:
+                hard_breaches.append(f"no room for {proposed_ticker} under the {max_position:.0%} position cap")
+                recommended_quantity = 0.0
+                binding = "position_cap"
+            else:
+                recommended_quantity = min(risk_quantity, cap_quantity)
+                binding = "risk_budget" if risk_quantity <= cap_quantity else "position_cap"
+            actual_risk = recommended_quantity * stop_distance
+            risk_budget = capital * risk_pct
             sizing.update(
                 {
-                    "recommended_quantity": sized["quantity"],
-                    "notional": sized["notional"],
-                    "portfolio_pct": sized["portfolio_pct"],
-                    "risk_amount": sized["risk_amount"],
+                    "recommended_quantity": round(recommended_quantity, 4),
+                    "risk_based_quantity": round(risk_quantity, 4),
+                    "cap_based_quantity": round(cap_quantity, 4),
+                    "notional": round(recommended_quantity * float(entry), 2),
+                    "portfolio_pct": round(recommended_quantity * float(entry) / capital, 6),
+                    "risk_amount": round(actual_risk, 2),
+                    "actual_risk_pct": round(actual_risk / capital, 6),
+                    "risk_budget_utilization": None if risk_budget == 0 else round(actual_risk / risk_budget, 4),
+                    "binding_constraint": binding,
                 }
             )
-            if sized["portfolio_pct"] is not None and sized["portfolio_pct"] > max_position:
-                hard_breaches.append(
-                    f"proposed {proposed_trade.get('ticker')} size {sized['portfolio_pct']:.1%} exceeds {max_position:.0%}"
+            if binding == "position_cap" and recommended_quantity > 0:
+                restrictions.append(
+                    f"{proposed_ticker} capped at {sizing['portfolio_pct']:.1%} of capital "
+                    f"(max {max_position:.0%}); risk budget only {sizing['risk_budget_utilization']:.0%} used"
                 )
-            elif sized["portfolio_pct"] is not None:
-                proposed_ticker = str(proposed_trade.get("ticker") or "")
-                combined_weight = weights.get(proposed_ticker, 0.0) + float(sized["portfolio_pct"])
-                if combined_weight > max_position:
-                    hard_breaches.append(
-                        f"combined {proposed_ticker} weight {combined_weight:.1%} would exceed {max_position:.0%}"
-                    )
-                elif sized["portfolio_pct"] > max_position * 0.8:
-                    restrictions.append("proposed position is close to the maximum position limit")
         else:
             restrictions.append("proposed trade lacks entry or stop-loss; sizing not computed")
     elif proposed_trade is not None:
@@ -221,16 +235,36 @@ def analyze(
         decision = APPROVED
         risk_score = 0.5
 
+    assumed = bool(portfolio.get("assumed"))
+    if assumed:
+        report.limitations.append("portfolio capital is an assumed default, not user-confirmed")
     if drawdown is None:
         report.limitations.append("no equity history supplied; drawdown not computed")
     if not portfolio_returns:
         report.limitations.append("no price history supplied; VaR/ES not computed")
-    report.confidence = round(0.55 + 0.2 * (1 if portfolio_returns else 0) + 0.2 * (1 if drawdown is not None else 0), 2)
+    report.confidence = round(0.55 + 0.2 * (1 if portfolio_returns else 0) + 0.2 * (1 if drawdown is not None else 0) - (0.1 if assumed else 0), 2)
     report.data_quality = "verified" if not report.limitations else "partial"
 
-    portfolio_risk = "high" if hard_breaches else "elevated" if restrictions else "moderate" if class_weights else "low"
+    if hard_breaches:
+        portfolio_risk = "high"
+        trade_risk = "elevated"
+    elif drawdown is None and not portfolio_returns:
+        portfolio_risk = "unknown"
+        trade_risk = "elevated" if restrictions else "moderate"
+    else:
+        portfolio_risk = "elevated" if restrictions else "moderate"
+        trade_risk = "moderate" if restrictions else "low"
+    if not stress:
+        market_risk = "unknown"
+    elif worst_stress is not None and worst_stress <= -0.15:
+        market_risk = "high"
+    elif worst_stress is not None and worst_stress <= -0.08:
+        market_risk = "elevated"
+    else:
+        market_risk = "moderate"
     report.findings.append(
-        f"Portfolio risk {portfolio_risk}; leverage {leverage:.2f}x; decision {decision}."
+        f"Portfolio risk {portfolio_risk}; trade risk {trade_risk}; market risk {market_risk}; "
+        f"leverage {leverage:.2f}x; decision {decision}."
     )
     for breach in hard_breaches:
         report.risks.append(breach)
@@ -249,6 +283,9 @@ def analyze(
     report.extra.update(
         {
             "portfolio_risk": portfolio_risk,
+            "trade_risk": trade_risk,
+            "market_risk": market_risk,
+            "portfolio_assumed": assumed,
             "max_drawdown": drawdown,
             "drawdown_detail": drawdown_info,
             "portfolio_exposure": {

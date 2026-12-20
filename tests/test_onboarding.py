@@ -76,6 +76,7 @@ class OnboardingTests(unittest.TestCase):
             self.assertTrue(Path(summary["html"]).exists())
             self.assertTrue(Path(summary["markdown"]).exists())
             self.assertTrue(Path(summary["json"]).exists())
+            self.assertTrue(Path(summary["snapshot"]).exists())
             self.assertIsNotNone(summary["run_id"])
 
             connection = sqlite3.connect(root / "ftea.db")

@@ -30,30 +30,45 @@ def _curve_shape(spread: float | None) -> str:
     return "steep"
 
 
+def _percentile_rank(values: list[float], value: float | None) -> float | None:
+    if value is None or not values:
+        return None
+    below = sum(1 for item in values if item <= value)
+    return round(below / len(values) * 100.0, 1)
+
+
 def analyze(snapshot: Mapping[str, Any]) -> dict[str, Any]:
     report = new_report("bond_agent", snapshot)
     y2 = read_metric(snapshot, "data.bonds.us_2y_yield")
+    y3m = read_metric(snapshot, "data.bonds.us_3m_yield")
     y10 = read_metric(snapshot, "data.bonds.us_10y_yield")
     y30 = read_metric(snapshot, "data.bonds.us_30y_yield")
+    tips = read_metric(snapshot, "data.bonds.tips_10y")
     cpi = read_metric(snapshot, "data.macro.us_cpi_yoy")
+    be5 = read_metric(snapshot, "data.bonds.breakeven_5y")
+    be10 = read_metric(snapshot, "data.bonds.breakeven_10y")
+    hy = read_metric(snapshot, "data.bonds.credit_spread")
+    if hy.missing:
+        hy = read_metric(snapshot, "data.bonds.credit_spread_hy")
+    ig = read_metric(snapshot, "data.bonds.credit_spread_ig")
     fed = read_metric(snapshot, "data.macro.fed_funds_rate")
-    credit_spread = read_metric(snapshot, "data.bonds.credit_spread")
-    for metric in (y2, y10, y30, credit_spread):
+    for metric in (y2, y3m, y10, y30, tips, be5, be10, hy, ig):
         add_observation(report, metric)
 
-    score = completeness(
-        ["data.bonds.us_2y_yield", "data.bonds.us_10y_yield", "data.bonds.us_30y_yield"], snapshot
-    )
+    score = completeness(["data.bonds.us_2y_yield", "data.bonds.us_10y_yield", "data.bonds.us_30y_yield"], snapshot)
     report.confidence = round(0.35 + 0.55 * score, 2)
     report.data_quality = "verified" if score == 1.0 else "partial"
 
     two = y2.number()
+    three_m = y3m.number()
     ten = y10.number()
     thirty = y30.number()
     spread = None if two is None or ten is None else round(ten - two, 3)
+    spread_3m = None if three_m is None or ten is None else round(ten - three_m, 3)
     shape = _curve_shape(spread)
 
     ten_hist = bond_history(snapshot, "us_10y_yield")
+    two_hist = bond_history(snapshot, "us_2y_yield")
     ten_change = recent_change(ten_hist, LOOKBACK) if ten_hist else None
     if ten_change is None:
         direction = "unknown"
@@ -64,30 +79,55 @@ def analyze(snapshot: Mapping[str, Any]) -> dict[str, Any]:
     else:
         direction = "stable"
 
-    real_yield = None
-    if ten is not None and cpi.number() is not None:
-        real_yield = round(ten - cpi.number(), 3)
-    real_direction = "unknown" if real_yield is None else ("rising" if real_yield > 1.5 else "falling" if real_yield < 0 else "stable")
+    spread_hist = [a - b for a, b in zip(two_hist, ten_hist)] if two_hist and ten_hist else []
+    spread_change = None
+    if spread_hist:
+        spread_change = round(spread_hist[-1] - spread_hist[0], 3)
+    spread_percentile = _percentile_rank(spread_hist, spread_hist[-1]) if spread_hist else None
+    slope = "unknown"
+    if spread_change is not None:
+        slope = "steepening" if spread_change > 0.02 else "flattening" if spread_change < -0.02 else "stable"
+    movement = f"{'bull' if direction == 'falling' else 'bear' if direction == 'rising' else 'neutral'}_{slope}"
 
-    inflation_expectations = DIRECTION_NEGATIVE if (cpi.number() or 0) > 3.0 else DIRECTION_NEUTRAL
+    real_yield = None
+    real_source = "unknown"
+    if not tips.missing:
+        real_yield = tips.number()
+        real_source = "10Y TIPS (DFII10)"
+    elif ten is not None and cpi.number() is not None:
+        real_yield = round(ten - cpi.number(), 3)
+        real_source = "approximate 10Y minus headline CPI"
+    real_direction = "unknown" if real_yield is None else ("high" if real_yield > 2.0 else "low" if real_yield < 0 else "moderate")
+
+    be10_value = be10.number()
+    if be10_value is None:
+        inflation_expectations = "unknown"
+    elif be10_value >= 2.5:
+        inflation_expectations = "high"
+    elif be10_value <= 2.0:
+        inflation_expectations = "low"
+    else:
+        inflation_expectations = "stable"
 
     credit = "unknown"
-    if credit_spread.number() is not None:
-        credit = "deteriorating" if credit_spread.number() > 4.0 else "stable"
+    if hy.number() is not None:
+        credit = "deteriorating" if hy.number() > 4.5 else "tight" if hy.number() < 3.0 else "stable"
 
-    if direction == "rising":
-        duration_outlook = "cautious"
-        bond_score = -0.3
-    elif direction == "falling":
+    if direction == "falling" and real_yield is not None and real_yield < 2.0 and inflation_expectations != "high":
         duration_outlook = "favorable"
-        bond_score = 0.4
+        bond_score = 0.2
+    elif direction == "rising" or (real_yield is not None and real_yield > 2.5):
+        duration_outlook = "cautious"
+        bond_score = -0.2
     else:
         duration_outlook = "neutral"
         bond_score = 0.0
     if shape == "inverted":
-        bond_score -= 0.2
+        bond_score -= 0.1
     if credit == "deteriorating":
         bond_score -= 0.2
+    if be10.missing or tips.missing:
+        report.limitations.append("breakeven or TIPS series unavailable; term premium/MOVE/convexity not supplied")
 
     cross_asset = {
         "equities": DIRECTION_NEGATIVE if direction == "rising" else DIRECTION_POSITIVE if direction == "falling" else DIRECTION_NEUTRAL,
@@ -96,31 +136,50 @@ def analyze(snapshot: Mapping[str, Any]) -> dict[str, Any]:
     }
 
     report.findings.append(
-        f"10Y-2Y spread {spread} ({shape}); 10Y direction {direction}; real yield {real_yield}."
+        f"10Y-2Y {spread} ({shape}, {movement}, percentile {spread_percentile}); 10Y-3M {spread_3m}; "
+        f"10Y {direction}; real yield {real_yield} ({real_source}); breakeven10 {be10_value}."
     )
-    if credit_spread.number() is not None:
-        report.findings.append(f"Credit spread at {credit_spread.number():.2f}%.")
-    if spread is not None and shape == "inverted":
+    if hy.number() is not None:
+        report.findings.append(
+            f"Credit: HY OAS {hy.number():.2f}% ({credit}), IG OAS {None if ig.missing else ig.number()}%."
+        )
+    if shape == "inverted":
         report.risks.append("Inverted curve signals elevated recession risk.")
     if direction == "rising":
         report.risks.append("Rising yields pressure equity valuations and long-duration bonds.")
+    if credit == "deteriorating":
+        report.risks.append("High-yield credit spreads are widening.")
 
     add_evidence(report, "Curve spread = 10Y - 2Y", calculation=f"{ten} - {two} = {spread} ({shape})")
     add_evidence(report, "Price sensitivity: %dP/P ~ -modified_duration * dy", calculation="ignore convexity for small parallel shifts")
 
-    report.watch_indicators.extend(["us_10y_yield", "us_2y_yield", "credit_spread"])
+    report.watch_indicators.extend(["us_10y_yield", "us_2y_yield", "us_3m_yield", "credit_spread_hy", "breakeven_10y"])
 
     report.extra.update(
         {
-            "yield_curve": {"shape": shape, "10y_2y_spread": spread, "direction": direction},
-            "real_yields": real_direction,
-            "inflation_expectations": inflation_expectations,
+            "yield_curve": {
+                "shape": shape,
+                "10y_2y_spread": spread,
+                "10y_3m_spread": spread_3m,
+                "direction": direction,
+                "slope_change_bps": None if spread_change is None else round(spread_change * 100, 1),
+                "percentile": spread_percentile,
+                "movement": movement,
+            },
+            "real_yields": {"level": real_yield, "assessment": real_direction, "source": real_source},
+            "inflation_expectations": {"assessment": inflation_expectations, "breakeven_10y": be10_value, "breakeven_5y": None if be5.missing else be5.number()},
+            "credit": {
+                "conditions": credit,
+                "hy_spread": None if hy.missing else hy.number(),
+                "ig_spread": None if ig.missing else ig.number(),
+                "definition": "HY OAS (FRED BAMLH0A0HYM2); IG OAS (FRED BAMLC0A0CM)",
+            },
             "credit_conditions": credit,
             "duration_outlook": duration_outlook,
             "bond_opportunities": [],
             "cross_asset_implications": cross_asset,
             "bond_score": round(bond_score, 3),
-            "rates": {"2y": two, "10y": ten, "30y": thirty, "real_10y": real_yield},
+            "rates": {"3m": three_m, "2y": two, "10y": ten, "30y": thirty, "real_10y": real_yield},
         }
     )
     return report.to_dict()

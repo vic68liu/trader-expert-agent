@@ -93,10 +93,12 @@ def build_etf_snapshot(
     snapshot = build_snapshot(base=base, price_history={ticker: list(bars)})
     data = snapshot.setdefault("data", {})
     last = bars[-1]
+    exchange = "SSE" if ticker[:1] in ("5", "6", "9") else "SZSE" if ticker[:1] in ("0", "1", "2", "3") else "unknown"
     data["equities"] = [
         {
             "ticker": ticker,
             "asset_type": "etf",
+            "exchange": exchange,
             "sector": sector or "unknown",
             "name": name or ticker,
             "price": make_metric(last.get("close"), last.get("date"), "market", "CNY", "daily"),
@@ -194,6 +196,7 @@ def run_etf(
     portfolio = {
         "capital": capital,
         "positions": [],
+        "assumed": True,
         "risk_limits": dict(config.risk_limits),
     }
     trade = default_trade(bars, ticker) if with_trade else None
@@ -205,8 +208,10 @@ def run_etf(
     base_name = f"{ticker}-{stamp}"
     markdown_path = target_dir / f"{base_name}.md"
     json_path = target_dir / f"{base_name}.json"
+    snapshot_path = target_dir / f"{base_name}-snapshot.json"
     markdown_path.write_text(result["markdown"], encoding="utf-8")
     json_path.write_text(json.dumps(result, indent=2, default=str), encoding="utf-8")
+    snapshot_path.write_text(json.dumps(snapshot, indent=2, default=str), encoding="utf-8")
 
     ledger = RecommendationLedger(ledger_dir)
     rec_ids = ledger.record_many(build_recommendations(result["decision"], snapshot))
@@ -238,6 +243,7 @@ def run_etf(
         "run_id": run_id,
         "markdown": str(markdown_path),
         "json": str(json_path),
+        "snapshot": str(snapshot_path),
         "html": str(html_path),
         "recommendations": rec_ids,
     }

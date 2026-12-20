@@ -81,6 +81,21 @@ def analyze(snapshot: Mapping[str, Any]) -> dict[str, Any]:
         }
     )
 
+    def _component(change: float | None, positive: str, negative: str) -> dict[str, Any]:
+        return {
+            "change_pct": None if change is None else round(change, 2),
+            "assessment": "unknown" if change is None else (positive if change > 0 else negative),
+        }
+
+    component_assessment = {
+        "central_bank": _component(fed_change, "expanding (supportive)", "contracting (tightening)"),
+        "usd": _component(dxy_change, "tightening (risk-negative)", "easing (risk-positive)"),
+        "reverse_repo": _component(rrp_change, "draining reserves (tightening)", "releasing cash (supportive)"),
+        "treasury_general_account": _component(tga_change, "draining reserves (tightening)", "adding reserves (supportive)"),
+        "m2": _component(m2_change, "expanding (supportive)", "contracting (tightening)"),
+    }
+    missing_components = [name for name, item in component_assessment.items() if item["assessment"] == "unknown"]
+
     has_flows = any(value is not None for value in components.values())
     path_completeness = completeness(
         [
@@ -91,8 +106,29 @@ def analyze(snapshot: Mapping[str, Any]) -> dict[str, Any]:
         ],
         snapshot,
     )
-    report.confidence = round(0.3 + 0.4 * path_completeness + 0.25 * (1.0 if has_flows else 0.0), 2)
+    report.confidence = round(
+        max(
+            0.0,
+            0.3
+            + 0.4 * path_completeness
+            + 0.25 * (1.0 if has_flows else 0.0)
+            - 0.05 * len(missing_components),
+        ),
+        2,
+    )
     report.data_quality = "verified" if has_flows and path_completeness == 1.0 else "partial"
+    if missing_components:
+        report.limitations.append(f"missing liquidity components: {', '.join(missing_components)}")
+    if rrp_change is not None:
+        report.findings.append(
+            f"RRP {'rising' if rrp_change > 0 else 'falling'} ({rrp_change:+.1f}%) interpreted as "
+            f"{component_assessment['reverse_repo']['assessment']}."
+        )
+    if tga_change is not None:
+        report.findings.append(
+            f"TGA {'rising' if tga_change > 0 else 'falling'} ({tga_change:+.1f}%) interpreted as "
+            f"{component_assessment['treasury_general_account']['assessment']}."
+        )
 
     if score > 0.15:
         regime = "expanding"
@@ -151,6 +187,8 @@ def analyze(snapshot: Mapping[str, Any]) -> dict[str, Any]:
             "risk_level": risk_level,
             "liquidity_score": round(score, 3),
             "components": components,
+            "component_assessment": component_assessment,
+            "missing_components": missing_components,
         }
     )
     return report.to_dict()

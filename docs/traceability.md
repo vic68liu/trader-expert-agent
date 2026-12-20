@@ -25,6 +25,12 @@ Maps requirements (`docs/requirements.md`) to implementation, tests and artifact
 | FR-018 | `engine/providers/*`, `config/fred.example.json` | provider tests; real 159659 snapshot |
 | FR-020 | `engine/onboarding/etf.py`, `engine/cli.py etf` | `tests/test_onboarding.py`; live 510300 run |
 | FR-021 | `engine/web.py`, `engine/cli.py serve` | `tests/test_web.py`; local server |
+| FR-022 | `engine/validation.py` | `tests/test_validation.py`, `tests/test_acceptance_logic.py` |
+| FR-023 | `engine/scoring/decision.py`, `engine/config.py` | `tests/test_decision.py`, `tests/test_acceptance_logic.py` |
+| FR-024 | `engine/agents/auditor.py` | `tests/test_auditor.py`, `tests/test_acceptance_logic.py` |
+| FR-025 | `engine/agents/risk.py` | `tests/test_risk.py`, `tests/test_pipeline.py` |
+| FR-026 | `engine/agents/technical.py` | `tests/test_acceptance_logic.py` |
+| FR-027 | `engine/scoring/decision.py` | `tests/test_decision.py`, `tests/test_evaluation.py` |
 | FR-019 | `AGENTS.md`, agent prompts | report footers/disclaimers |
 | NFR-001 | stdlib runtime; optional `akshare`/`dev` extras | `pyproject.toml` |
 | NFR-002 | deterministic engine + fixtures | `tests/`, `data/samples/generate_sample.py` |

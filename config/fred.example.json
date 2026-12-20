@@ -113,6 +113,48 @@
       "unit": "index",
       "frequency": "daily",
       "transform": "latest"
+    },
+    {
+      "field": "data.bonds.us_3m_yield",
+      "id": "DGS3MO",
+      "unit": "percent",
+      "frequency": "daily",
+      "transform": "latest"
+    },
+    {
+      "field": "data.bonds.us_5y_yield",
+      "id": "DGS5",
+      "unit": "percent",
+      "frequency": "daily",
+      "transform": "latest"
+    },
+    {
+      "field": "data.bonds.tips_10y",
+      "id": "DFII10",
+      "unit": "percent",
+      "frequency": "daily",
+      "transform": "latest"
+    },
+    {
+      "field": "data.bonds.breakeven_5y",
+      "id": "T5YIE",
+      "unit": "percent",
+      "frequency": "daily",
+      "transform": "latest"
+    },
+    {
+      "field": "data.bonds.credit_spread_ig",
+      "id": "BAMLC0A0CM",
+      "unit": "percent",
+      "frequency": "daily",
+      "transform": "latest"
+    },
+    {
+      "field": "data.macro.us_core_pce_yoy",
+      "id": "PCEPILFE",
+      "unit": "percent",
+      "frequency": "monthly",
+      "transform": "yoy"
     }
   ],
   "history": [
@@ -144,6 +186,12 @@
       "section": "bonds",
       "key": "us_10y_yield",
       "id": "DGS10",
+      "limit": 60
+    },
+    {
+      "section": "bonds",
+      "key": "us_2y_yield",
+      "id": "DGS2",
       "limit": 60
     }
   ]

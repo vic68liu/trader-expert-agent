@@ -12,11 +12,11 @@ from pathlib import Path
 from typing import Any, Mapping
 
 DEFAULT_WEIGHTS = {
-    "macro": 0.25,
+    "macro": 0.20,
     "liquidity": 0.20,
-    "fundamentals": 0.20,
+    "bond": 0.15,
+    "equity": 0.25,
     "technical": 0.20,
-    "risk": 0.15,
 }
 
 DEFAULT_THRESHOLDS = {
@@ -40,12 +40,20 @@ DEFAULT_DATA_LIMITS = {
     "max_staleness_days": {
         "daily": 5,
         "weekly": 14,
-        "monthly": 45,
-        "quarterly": 120,
+        "monthly": 60,
+        "quarterly": 200,
         "annual": 400,
         "event": 7,
     },
     "min_completeness": 0.60,
+    "min_quality_score": 0.60,
+    "quality_weights": {
+        "completeness": 0.30,
+        "freshness": 0.25,
+        "source": 0.20,
+        "calculation": 0.15,
+        "timestamp": 0.10,
+    },
 }
 
 

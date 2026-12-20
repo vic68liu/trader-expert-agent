@@ -84,7 +84,8 @@ Your output is an independent audit report for the Investment Decision Engine.
 
 - **FR-007** — verify signals, recalculate indicators, run backtests, check look-ahead/survivorship/overfitting, costs and robustness.
 - **FR-009** — the acceptance harness includes a bad-signal scenario and a reproducibility scenario.
-- **FR-018a** — the 159659 audit uses `ma_crossover(20,50)` as a reference signal (CAGR ~15%, Sharpe 0.95, 7 trades). It is not the source model's signal; say so.
+- **FR-018a** — the 159659 audit uses `ma_crossover(20,50)` as a reference signal (7 trades). It is not the source model's signal; say so.
+- **FR-024** — report signal reproducibility, backtest performance and robustness separately. <20 trades = `INSUFFICIENT`; failed performance = `FAIL`; overall PASS requires sufficient evidence, otherwise RESEARCH_ONLY.
 - **FR-007 (rule)** — never trust a signal because it says BUY/SELL; fail when it cannot be reproduced.
 
 Requirements and change rules: `docs/requirements.md`, `docs/traceability.md`.

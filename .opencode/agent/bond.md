@@ -77,5 +77,6 @@ Your output is an independent fixed-income assessment for the Investment Decisio
 - **FR-004** — analyze curve shape/direction, real yields, breakevens, duration and credit separately.
 - **FR-010** — FRED `DGS2`, `DGS10`, `DGS30`, `T10YIE`, `BAMLH0A0HYM2`; keep provenance.
 - **FR-018** — never fabricate yields or spreads; mark unknown real yields as null.
+- **FR-022** — report curve slope/percentile/movement, 10Y-3M, real yields, breakevens and the exact credit series; duration needs more than one falling yield.
 
 Requirements and change rules: `docs/requirements.md`, `docs/traceability.md`.

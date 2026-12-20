@@ -164,6 +164,7 @@ def _kpis(decision: Mapping[str, Any], validation: Mapping[str, Any]) -> str:
         ("Risk gate", _badge(decision.get("risk_gate"), decision.get("risk_gate")), ""),
         ("Audit gate", _badge(decision.get("audit_gate"), decision.get("audit_gate")), ""),
         ("Completeness", _e(validation.get("completeness")), ""),
+        ("Quality score", _e(validation.get("quality_score")), ""),
     ]
     return "".join(
         f"<div class='kpi'><div class='kpi-label'>{_e(label)}</div><div class='kpi-value'>{value}</div></div>"
@@ -177,7 +178,10 @@ def _issues(validation: Mapping[str, Any]) -> str:
         for item in validation.get("issues", []) or []
         if isinstance(item, Mapping)
     ]
-    return _table(["Severity", "Code", "Field", "Message"], rows, empty="No data-quality issues.")
+    table = _table(["Severity", "Code", "Field", "Message"], rows, empty="No data-quality issues.")
+    components = validation.get("components") if isinstance(validation.get("components"), Mapping) else {}
+    component_rows = [[key, value] for key, value in components.items()]
+    return table + "<h3>Quality components</h3>" + _table(["Component", "Value"], component_rows, numeric=(1,))
 
 
 def _metric_sections(snapshot: Mapping[str, Any] | None) -> str:
@@ -310,11 +314,13 @@ def _risk_audit(reports: Mapping[str, Any]) -> str:
     return f"""<div class='grid-2'>
   <div class='subpanel'>
     <h3>Risk <span class='spacer'></span>{_badge(risk.get('risk_decision'), risk.get('risk_decision'))}</h3>
+    {('<p class="muted">Portfolio capital is an assumed default, not user-confirmed.</p>' if risk.get('portfolio_assumed') else '')}
     {_table(['Item', 'Value'], sizing_rows, numeric=(1,))}
     <h4>Stress tests</h4>{_table(['Scenario', 'Impact %'], stress_rows, numeric=(1,))}
   </div>
   <div class='subpanel'>
     <h3>Audit <span class='spacer'></span>{_badge(audit.get('audit_result'), audit.get('audit_result'))}</h3>
+    {_table(['Dimension', 'Result'], [['Signal reproducibility', audit.get('signal_audit')], ['Backtest performance', audit.get('performance_audit')], ['Robustness', audit.get('robustness')], ['Strategy approval', audit.get('strategy_approval')]])}
     {_table(['Metric', 'Value'], backtest_rows, numeric=(1,))}
   </div>
 </div>"""
@@ -353,7 +359,7 @@ def build_full_report(
     generated = datetime.now(timezone.utc).isoformat().replace("+00:00", "Z")
 
     conflicts = [
-        [", ".join(item.get("agents", [])), item.get("conflict"), item.get("resolution")]
+        [", ".join(item.get("agents", [])), item.get("issue") or item.get("conflict"), item.get("causal_analysis"), item.get("resolution"), item.get("unresolved_uncertainty"), item.get("decision_impact")]
         for item in decision.get("conflicts", []) or []
         if isinstance(item, Mapping)
     ]
@@ -493,8 +499,10 @@ def build_full_report(
 
   <section class="panel" id="decision">
     <h2>Decision</h2>
+    {('<div class="callout"><b>NO ACTIONABLE TRADE</b> under the current gates.</div>' if decision.get('no_actionable_trade') else '')}
     <div class="callout"><h4 style="margin-top:0">Reasoning</h4>{_list(decision.get('reasoning_summary') or [])}</div>
-    <h3>Conflicts</h3>{_table(['Agents', 'Conflict', 'Resolution'], conflicts, empty='No material conflicts.')}
+    <h3>Confidence</h3><p class="muted">{_e(decision.get('confidence'))} — {_e('; '.join(decision.get('confidence_basis', []) or []))}</p>
+    <h3>Conflicts</h3>{_table(['Agents', 'Issue', 'Causal analysis', 'Resolution', 'Unresolved', 'Impact'], conflicts, empty='No material conflicts.')}
     <h3>Opportunities</h3>{_table(['Asset', 'Direction', 'Horizon', 'Entry', 'Exit', 'R:R'], opportunities, numeric=(5,), empty='No actionable opportunity under the current gates.')}
     <h3>Scenarios</h3><div class="scenarios">{''.join(scenario_cards) or "<p class='empty'>None.</p>"}</div>
     <h3>Risk warnings</h3>{_list(decision.get('risk_warnings') or [])}

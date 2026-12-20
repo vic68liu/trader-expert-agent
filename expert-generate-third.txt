@@ -1,0 +1,938 @@
+Financial Trading Expert — Independent Agent Audit
+I have reviewed the uploaded Financial Trading Expert output, including the seven specialist-agent reports, Investment Decision Engine, conflict-resolution results, risk calculations, trading-system audit and final investment research report.
+
+My overall assessment:
+System assessment
+Needs improvement
+
+Promising architecture, but not trading-ready
+The system successfully runs the agents and identifies several market conflicts. However, some important data-quality, risk-management and decision-engine defects could produce misleading investment recommendations.
+Component	Assessment
+Data validation	Major issues
+Macro Agent	Needs improvement
+Liquidity Agent	Needs improvement
+Bond Agent	Needs improvement
+Equity Agent	Insufficient data
+Technical Agent	Logic defects
+Risk Agent	Critical defects
+Trading System Auditor	Incorrect pass criteria
+Decision Engine	Needs redesign
+Report Generator	Good foundation
+My main conclusion: The system currently behaves more like a financial-data summarizer with a weighted scoring mechanism than a professional investment committee.
+
+That is fixable. I would improve the existing architecture rather than rebuild everything.
+1. Executive assessment of the actual investment decision
+The system produced:
+Final decision
+HOLD
+
++0.082
+Weighted investment score
+Indicator	Result
+Macro score	'+0.600
+Liquidity score	'-0.215
+Fundamentals score	0.000
+Technical score	'-0.700
+Risk score	'+0.500
+Decision confidence	55.9%
+My independent interpretation
+- Macro conditions are classified as expansionary.
+- Liquidity conditions are contracting.
+- Bond conditions appear relatively favorable, but need further verification.
+- Equity fundamentals are insufficiently analyzed.
+- The technical trend is strongly bearish.
+- Portfolio risk has not actually been established.
+- The existing trading strategy has poor historical performance.
+My conclusion: WAIT / NO NEW POSITION until the data and risk gates are corrected.
+
+The existing HOLD decision is directionally conservative, but the reasoning behind it is not sufficiently reliable.
+
+In particular, the system should not interpret the Risk Agent's positive score as a bullish investment signal.
+2. Critical findings requiring immediate correction
+I identified seven important problems.
+Issue 1: Data validation is inconsistent
+Priority P0
+Your validation result says:
+- Status: PARTIAL.
+- Gate: PARTIAL.
+- Completeness: 1.0.
+- Missing fields: None.
+- Stale fields: Five.
+The stale fields include:
+Field	Age	Configured limit
+US CPI	49.5 days	45 days
+US GDP	172.5 days	120 days
+US unemployment	49.5 days	45 days
+DXY	9.5 days	5 days
+Oil	5.5 days	5 days
+There are two separate problems.
+
+Problem A: Completeness is incorrectly calculated.
+
+Having all required fields populated does not mean the data is complete from a trading perspective.
+
+You should distinguish:
+- Structural completeness.
+- Freshness.
+- Source reliability.
+- Cross-agent consistency.
+- Calculation validity.
+Problem B: Data freshness rules are too simplistic.
+
+GDP is quarterly, CPI and unemployment are monthly, and DXY is daily.
+
+A quarterly GDP observation should not be treated as invalid simply because it is older than a daily market observation.
+
+Instead, use release schedules and expected publication windows.
+Recommended correction
+Introduce a multidimensional quality score:
+\[
+DQ=0.30C+0.25F+0.20S+0.15K+0.10T
+\]
+
+Where:
+- C = Completeness.
+- F = Freshness.
+- S = Source reliability.
+- K = Calculation validity.
+- T = Timestamp consistency.
+These weights are proposed starting parameters, not validated statistical weights.
+
+Also, introduce three gates:
+Gate	Meaning
+PASS	Suitable for the intended analysis
+CONDITIONAL	Usable with explicit limitations
+FAIL	Cannot support the intended decision
+A stale CPI observation might be acceptable for a long-term economic-cycle assessment but not for an event-driven trading decision.
+
+My recommendation: P0 — Fix the data-quality engine before modifying investment scoring.
+Issue 2: Macro Agent gives excessive confidence to insufficient evidence
+Priority P0
+Your Macro Agent reports:
+- GDP growth: 8.04%.
+- CPI: 3.73%.
+- Unemployment: 4.0%.
+- Fed funds rate: 4.14%.
+- Economic regime: Expansion.
+- Confidence: 95%.
+There are several concerns.
+
+First: GDP needs verification.
+
+The reported GDP value of 8.04% is unusually high for US year-over-year real GDP growth. Before accepting the expansion classification, verify:
+1. Whether the underlying series is real GDP or nominal GDP.
+2. Whether the value is quarterly annualized growth or year-over-year growth.
+3. Whether the series is seasonally adjusted.
+4. Whether the calculation uses the correct previous period.
+5. Whether the reported observation and release dates are correct.
+The data contract labels the observation as percent_yoy, but the agent's output does not demonstrate that the calculation actually matches that definition.
+
+Second: Real policy rate calculation needs improvement.
+
+The agent reports 0.41%.
+
+A simple calculation is:
+\[
+RealPolicyRate \approx FedRate-Inflation
+\]
+
+Using the supplied values:
+\[
+4.14-3.73=0.41\%
+\]
+
+The arithmetic is correct, but this is only an approximate ex-post real policy rate using headline CPI. It is not necessarily the market's expected real policy rate.
+
+You should distinguish:
+- Ex-post real policy rate.
+- Expected real policy rate.
+- Real Treasury yield.
+Third: Confidence of 95% is not justified.
+
+The agent has limited country coverage and incomplete macroeconomic evidence.
+
+It only provides detailed evidence for the US, despite the broader mandate covering the US, Europe, Japan and China.
+Recommended improvements
+- Add GDP series-definition validation.
+- Add nominal versus real GDP distinction.
+- Add annualized versus year-over-year distinction.
+- Add GDP revision tracking.
+- Add core PCE inflation.
+- Add unemployment trend and labor-market momentum.
+- Add Fed, ECB, BOJ and PBOC policy comparisons.
+- Reduce confidence when country coverage is incomplete.
+I would introduce a rule:
+
+Macro confidence cannot exceed 0.70 when required country coverage is incomplete.
+
+This is an initial governance threshold to calibrate using historical evaluations.
+Issue 3: Liquidity Agent has a potentially misleading liquidity model
+Priority P0
+The Liquidity Agent reports:
+Liquidity assessment
+Contracting
+Component	Change
+Fed balance sheet	'+0.17%
+DXY	'+2.14%
+Reverse Repo	'+15.56%
+TGA	'-6.71%
+M2	Missing
+Composite score: -0.215
+
+The overall conclusion might be correct, but the calculation is not sufficiently transparent.
+Problem A: Direction of TGA
+A falling Treasury General Account balance generally means Treasury spending exceeds incoming receipts, which can add reserves to the banking system, all else equal.
+
+A rising TGA can drain reserves.
+
+Therefore, a TGA decline should not automatically be classified as negative liquidity.
+Problem B: Reverse Repo interpretation
+A decline in ON RRP balances can release cash back into other parts of the money market.
+
+However, an increase in RRP does not always translate directly into an equivalent reduction in investable equity liquidity.
+
+You must consider the counterparties and reserve conditions.
+Problem C: Missing M2
+The agent has no M2 change value but still reports a confident overall liquidity conclusion.
+
+M2 is not a real-time liquidity measure, but its missing value should still be reflected in the quality assessment.
+Recommended improvement
+Separate the Liquidity Agent into four independent analytical modules:
+Module	Primary indicators
+Central-bank liquidity	Fed assets, QT/QE
+Treasury liquidity	TGA, issuance, bill supply
+Banking liquidity	Reserves, deposits, lending
+USD funding	DXY, FX basis, funding spreads
+Then produce:
+- Liquidity level.
+- Liquidity direction.
+- Liquidity acceleration.
+- Liquidity stress.
+- Liquidity transmission into equities and bonds.
+Do not allow a single composite score to conceal contradictory components.
+
+Important: Your liquidity agent should explain why liquidity is changing, not merely report whether a number increased or decreased.
+Issue 4: Bond Agent has an incorrect or insufficiently supported interpretation
+Priority P1
+The Bond Agent reports:
+Indicator	Result
+2Y yield	4.81%
+10Y yield	4.99%
+30Y yield	5.38%
+10Y–2Y spread	'+0.18%
+Real 10Y yield	1.257%
+Credit spread	3.71%
+The 10Y–2Y spread calculation is correct:
+\[
+4.99-4.81=0.18\%
+\]
+
+However, there are several problems.
+
+1. Curve classification
+
+A +18 basis-point spread is positive, but calling it simply flat is not sufficiently informative.
+
+The agent should describe:
+- Current slope.
+- Recent slope change.
+- Historical percentile.
+- Whether the curve is steepening or flattening.
+- Whether the movement is bull or bear driven.
+2. Duration outlook
+
+The agent says duration is favorable.
+
+But falling 10Y yields alone are insufficient to establish this.
+
+You need to evaluate:
+- Expected future yields.
+- Real yields.
+- Inflation expectations.
+- Term premium.
+- Convexity.
+- Yield volatility.
+3. Credit spread
+
+The 3.71% figure needs a precise series definition.
+
+Is it an investment-grade option-adjusted spread, high-yield spread, or another credit spread?
+
+These are materially different measures.
+Recommended improvement
+Add the following to the Bond Agent:
+- 2Y, 5Y, 10Y and 30Y historical percentiles.
+- 10Y–2Y and 10Y–3M spreads.
+- TIPS real yields.
+- 5Y and 10Y breakeven inflation.
+- Investment-grade OAS.
+- High-yield OAS.
+- MOVE index.
+- Term premium.
+- Duration and convexity calculations.
+Also, separate government bond opportunities from corporate credit opportunities.
+
+A bullish Treasury outlook does not automatically imply a bullish corporate bond outlook.
+Issue 5: Equity Agent is effectively not performing equity research
+Priority P0
+This is one of the biggest weaknesses.
+
+The Equity Agent reports:
+{
+  "ticker": "000877",
+  "asset_type": "etf",
+  "sector": "unknown",
+  "fundamental_quality": "moderate",
+  "valuation": "unknown",
+  "growth": "unknown",
+  "relative_strength": "unknown",
+  "score": 0.0
+}
+
+
+This is not a meaningful equity investment assessment.
+
+The agent has one asset and does not know its sector, valuation, growth or relative strength.
+
+Yet it completes successfully.
+My recommended corrections
+First, introduce instrument identification before analysis.
+
+Every security should be classified as:
+- Common stock.
+- ETF.
+- Bond ETF.
+- Index.
+- Futures.
+- Other.
+For Chinese securities, include exchange and instrument identity, not just the ticker.
+
+Second, establish different analytical pipelines.
+
+For stocks:
+- Revenue growth.
+- EPS growth.
+- ROE.
+- ROIC.
+- Free cash flow.
+- Debt.
+- P/E.
+- EV/EBITDA.
+- Earnings revisions.
+For ETFs:
+- Underlying index.
+- Holdings.
+- Expense ratio.
+- AUM.
+- Tracking error.
+- Concentration.
+- Sector allocation.
+- Liquidity.
+Third, introduce minimum evidence requirements.
+
+If valuation, growth and instrument identity are unknown, the Equity Agent should return:
+INSUFFICIENT_DATA
+It should not return a neutral score of zero and allow the Decision Engine to interpret this as a valid neutral opinion.
+Issue 6: Technical Agent contains contradictory trading instructions
+Priority P0
+This is a particularly important implementation defect.
+
+The supplied technical data:
+Indicator	Value
+Price	2.22
+MA20	2.47
+MA50	3.00
+MA200	3.94
+RSI14	21.82
+MACD	'-0.2365
+ATR14	0.0881
+ATR %	3.97%
+The daily, weekly and monthly trends are all classified as strongly bearish.
+Technical structure
+2.22
+Current reference price in the uploaded report
+MA20
+2.47
+
+MA50
+3.00
+
+MA200
+3.94
+
+RSI14
+21.82
+
+Below all three moving averages
+
+Three technical defects
+A. Contradictory exit condition
+
+The agent says:
+Exit on a close below MA200 3.94.
+
+But the current price is already 2.22, significantly below MA200 at 3.94.
+
+This exit condition is already triggered.
+
+It is logically invalid as a prospective exit instruction.
+
+B. Contradictory entry conditions
+
+The agent suggests:
+- Buy above resistance 2.84.
+- Buy a pullback toward support 2.21 while the trend stays intact.
+But the trend is classified as strongly bearish on all three timeframes.
+
+A pullback toward support is not sufficient evidence of a bullish reversal.
+
+C. RSI oversold interpretation
+
+RSI 21.82 suggests oversold conditions, but an oversold asset can continue falling.
+
+It should not trigger a BUY by itself.
+My proposed technical decision logic
+Market condition	Decision
+Daily, weekly and monthly bearish	Avoid new long positions
+RSI oversold but bearish trend	Monitor, no automatic BUY
+Price reclaims MA20	Early recovery observation
+Price reclaims MA50 with volume	Stronger recovery confirmation
+Weekly trend reverses	Consider a medium-term opportunity
+Price loses support	Reassess downside risk
+These are conditions for further investigation, not automatic trading instructions.
+
+My conclusion for this particular technical output: WAIT. Do not interpret the current oversold reading as a buy signal.
+Issue 7: Risk Agent has a critical position-sizing problem
+Priority P0 — Critical
+This is the most important issue to fix before allowing any trading recommendations.
+
+The Risk Agent reports:
+Item	Value
+Capital	$1,000,000
+Risk per trade	1%
+Entry	$2.22
+Stop	$2.17
+Recommended quantity	36,000
+Notional	$79,920
+Risk amount	$1,800
+Let's independently calculate the position.
+
+Risk budget:
+\[
+1,000,000\times1\%=\$10,000
+\]
+
+Risk per share:
+\[
+2.22-2.17=0.05
+\]
+
+Correct theoretical maximum quantity:
+\[
+10,000/0.05=200,000
+\]
+
+The reported quantity is 36,000.
+
+Its actual planned loss is:
+\[
+36,000\times0.05=\$1,800
+\]
+
+Therefore, the reported position only uses 18% of the configured $10,000 risk budget.
+
+This is not necessarily unsafe by itself, but the output does not explain why 36,000 was chosen.
+
+More importantly, the agent says:
+- Portfolio risk: low.
+- Concentration risk: low.
+- Risk decision: APPROVED.
+Yet the same report says:
+- No equity history supplied.
+- No drawdown computed.
+- No VaR computed.
+- No Expected Shortfall computed.
+- No stress tests.
+It cannot responsibly conclude that the portfolio risk is low.
+
+There is another potential issue: the capital is $1 million, but no evidence is provided that this capital was supplied by the user rather than a default configuration.
+My recommended Risk Agent redesign
+Introduce three distinct concepts:
+1. Trade-level risk.
+2. Portfolio-level risk.
+3. Market-level risk.
+Then enforce:
+if portfolio_data_missing:    risk_decision = "INSUFFICIENT_DATA"elif mandatory_risk_limit_breached:    risk_decision = "REJECTED"elif stress_test_unavailable:    risk_decision = "APPROVED_WITH_RESTRICTIONS"else:    risk_decision = "APPROVED"
+
+
+This is a simplified governance example; individual risk limits should be configurable.
+
+Also add:
+- Maximum position percentage.
+- Maximum sector exposure.
+- Maximum correlated exposure.
+- Maximum portfolio drawdown.
+- Gap risk.
+- Slippage allowance.
+- Trading suspension conditions.
+My recommendation: The Risk Agent must not approve a trade when the portfolio information is missing.
+3. Trading System Auditor: the PASS result is misleading
+Priority P0
+Your Auditor reports:
+Audit status
+PASS — incorrect classification
+
+Performance metric	Result
+CAGR	'-5.58%
+Sharpe	'-0.1399
+Sortino	'-0.0903
+Maximum drawdown	'-36.04%
+Profit factor	0.519
+Win rate	11.11%
+Number of trades	9
+These results are concerning.
+
+A profit factor of 0.519 means gross losses are substantially greater than gross profits.
+
+A negative Sharpe ratio indicates that the strategy has delivered poor risk-adjusted performance relative to its benchmark assumptions.
+
+A maximum drawdown of approximately 36% is substantial.
+
+The system also only audited one signal.
+Why PASS is wrong
+The agent appears to use signal reproducibility as the primary audit criterion:
+- Signals checked: 1.
+- Signals verified: 1.
+- Discrepancies: 0.
+- Audit result: PASS.
+But there are two independent questions:
+
+Question A: Is the signal-generation code working correctly?
+
+One signal can be reproducible.
+
+Question B: Is the trading strategy economically viable?
+
+The historical performance suggests that this strategy is not currently demonstrated to be viable.
+
+These must have separate audit results.
+Recommended audit architecture
+Audit dimension	Result
+Signal reproducibility	PASS
+Calculation correctness	Requires further testing
+Backtest profitability	FAIL
+Risk-adjusted performance	FAIL
+Statistical robustness	INSUFFICIENT DATA
+Out-of-sample validation	INSUFFICIENT DATA
+Overall strategy approval	REJECT / RESEARCH ONLY
+I would also require:
+- At least a meaningful number of historical trades.
+- Out-of-sample performance.
+- Walk-forward testing.
+- Transaction costs.
+- Slippage.
+- Benchmark comparison.
+- Different market-regime testing.
+Nine trades are insufficient for strong statistical conclusions.
+
+The correct interpretation is:
+
+The strategy's one inspected signal was reproducible, but the strategy itself failed the preliminary performance assessment.
+
+This distinction is essential.
+4. Investment Decision Engine: the biggest architectural improvement
+Priority P0
+Your Decision Engine calculated:
+\[
+\begin{aligned}
+Score={}&0.25(0.60)+0.20(-0.215)\\
+&+0.20(0)+0.20(-0.70)+0.15(0.50)\\
+={}&0.082
+\end{aligned}
+\]
+
+The arithmetic is correct.
+
+The problem is the model itself.
+4.1 Risk should not be included as a positive directional investment score
+Your current model assigns:
+Agent	Weight
+Macro	25%
+Liquidity	20%
+Fundamentals	20%
+Technical	20%
+Risk	15%
+This is conceptually incorrect.
+
+A Risk Agent saying APPROVED does not mean the asset has a bullish outlook.
+
+Risk approval means that a proposed position may satisfy the configured risk restrictions.
+
+It does not mean the market is likely to rise.
+
+I recommend removing risk from the directional investment score.
+
+Instead, risk should be an independent decision gate.
+
+Similarly, the Bond Agent is missing from the score, even though it is a major specialist agent.
+
+The Auditor is also missing, although audit validity should affect whether the strategy can be trusted.
+4.2 Replace the weighted average with a hierarchical decision model
+I recommend the following structure:
+Improved Decision Engine
+Stage 1 — Data and evidence gate
+
+Data quality, freshness, instrument identity
+
+Stage 2 — Strategy validity gate
+
+Signal verification, backtest integrity, execution assumptions
+
+Stage 3 — Market regime
+
+Macro + Liquidity + Bond
+
+Stage 4 — Asset attractiveness
+
+Equity fundamentals + Valuation
+
+Stage 5 — Trading timing
+
+Technical conditions + Entry/Exit
+
+Stage 6 — Risk authorization
+
+Independent Risk Agent veto and restrictions
+
+Final investment decision
+
+BUY / HOLD / WAIT / SELL
+
+
+This structure distinguishes market attractiveness from permission to take risk.
+4.3 Improve conflict resolution
+Your current conflict-resolution output is:
+Require the negative factor to stabilize or improve the risk/reward before adding exposure.
+
+This same generic resolution is repeated across six conflicts.
+
+That is not genuine conflict resolution.
+
+For example:
+Conflict	Existing interpretation	Better investigation
+Macro vs Liquidity	Wait for negative factor	Determine whether growth is strong enough to offset tightening
+Macro vs Technical	Wait for stabilization	Distinguish economic horizon from price-trend horizon
+Liquidity vs Fundamentals	Fundamentals unconfirmed	Test whether earnings growth can withstand higher funding costs
+Liquidity vs Risk	Positive risk score unconfirmed	Remove this conflict; risk approval is not a market direction
+Fundamentals vs Technical	Wait for trend stabilization	Separate valuation attractiveness from entry timing
+Introduce a structured conflict-resolution protocol
+Every conflict should contain:
+{
+  "conflict_id": "C001",
+  "agents": ["macro", "liquidity"],
+  "issue": "Growth positive but liquidity contracting",
+  "evidence_for_side_a": [],
+  "evidence_for_side_b": [],
+  "different_time_horizons": false,
+  "causal_analysis": "",
+  "conditions_for_side_a": [],
+  "conditions_for_side_b": [],
+  "resolution": "",
+  "unresolved_uncertainty": "",
+  "decision_impact": "WAIT"
+}
+
+
+The Decision Engine should also be permitted to return:
+
+UNRESOLVED_CONFLICT
+
+It should never invent certainty just to produce a final BUY or SELL.
+5. The actual asset-level decision needs more attention
+Your report analyzes ticker 000877.
+
+The technical data is bearish, the equity data is insufficient and the risk assessment lacks portfolio information.
+
+There is also a major asset-identity problem: the Equity Agent classifies this ticker as an ETF, but the report does not establish its actual instrument identity.
+
+Before making any asset-level decision, verify:
+- Exchange.
+- Official security name.
+- Instrument type.
+- Trading currency.
+- Data provider.
+- Price adjustment methodology.
+Do not mix the global macro conclusion with the recommendation for a single security.
+
+The macro environment can be constructive while an individual stock is fundamentally weak and technically bearish.
+
+My provisional assessment of 000877:
+WAIT — insufficient evidence
+Reasons:
+1. Three timeframes are bearish.
+2. Price is below MA20, MA50 and MA200.
+3. RSI is oversold but does not confirm reversal.
+4. Equity valuation and growth are unknown.
+5. Portfolio suitability has not been established.
+6. The proposed entry and exit conditions contain logical inconsistencies.
+I would not issue a BUY recommendation from this report.
+
+I'm not a financial advisor; this is an independent analysis of the supplied system output, not a personalized trade instruction.
+6. Other report-quality issues
+Your report generator is reasonably structured, but I found several problems.
+Problem	Recommended correction
+Report says HOLD while gate is PARTIAL	Explain why HOLD is permitted despite incomplete data
+Risk gate OPEN while portfolio metrics are unavailable	Use INSUFFICIENT_DATA
+Source references repeatedly say FRED	Include exact series IDs and source links
+Equity sector is unknown	Flag instrument identification failure
+Final recommendations are empty	Explicitly report NO ACTIONABLE TRADE
+Confidence 55.9%	Explain calibration and meaning
+Limitations array is empty	Populate it from all specialist reports
+Six conflicts use generic resolutions	Require evidence-based reconciliation
+One additional issue: the report says completeness: +1.000 despite stale fields. This should be corrected at the data-validation level, not hidden in report formatting.
+7. My proposed improved scoring model
+I recommend separating the directional assessment from risk authorization.
+
+For the directional model, use these initial weights:
+Analysis dimension	Weight
+Macro environment	20%
+Global liquidity	20%
+Bond market	15%
+Equity fundamentals	25%
+Technical conditions	20%
+Total	100%
+Risk and Auditor are independent gates, not directional scores.
+
+The model becomes:
+\[
+S=0.20M+0.20L+0.15B+0.25E+0.20T
+\]
+
+Where:
+- M = Macro.
+- L = Liquidity.
+- B = Bond.
+- E = Equity.
+- T = Technical.
+These weights are starting hypotheses, not proven optimal weights. They should eventually be evaluated through walk-forward testing.
+Decision classification
+Score	Initial interpretation
+'+0.60 to +1.00	Strong bullish
+'+0.25 to +0.60	Bullish
+'-0.25 to +0.25	Neutral
+'-0.60 to -0.25	Bearish
+'-1.00 to -0.60	Strong bearish
+But the score must never independently trigger a trade.
+
+For example:
+- Positive macro + negative liquidity = investigate the divergence.
+- Positive fundamentals + negative technical = potentially attractive asset, poor entry timing.
+- Positive technical + negative fundamentals = possible short-term momentum, weak investment quality.
+- Positive score + risk rejection = REJECT.
+- Positive score + failed strategy audit = no strategy-based trade.
+- Missing critical data = INSUFFICIENT DATA.
+8. Priority implementation changes
+I would organize the development backlog as follows.
+Recommended engineering backlog
+P0 — Critical
+Do first
+
+[ ] Fix completeness and freshness calculations.
+[ ] Fix Risk Agent position-sizing logic and default capital assumptions.
+[ ] Prevent risk approval when portfolio information is missing.
+[ ] Correct technical entry and exit contradictions.
+[ ] Separate signal reproducibility from strategy profitability.
+[ ] Prevent insufficient equity data from producing a valid neutral score.
+[ ] Remove Risk Agent from directional weighted scoring.
+
+P1 — Important
+Next
+
+[ ] Improve liquidity component interpretation.
+[ ] Improve bond yield curve and credit analysis.
+[ ] Add country coverage to Macro Agent.
+[ ] Implement evidence-based conflict resolution.
+[ ] Add independent scenario analysis.
+[ ] Improve confidence calibration.
+
+P2 — Advanced
+Later
+
+[ ] Historical recommendation tracking.
+[ ] Agent performance evaluation.
+[ ] Walk-forward strategy validation.
+[ ] Automated market-regime detection.
+[ ] Portfolio optimization and stress testing.
+
+
+9. New acceptance tests I strongly recommend
+Your existing tests mostly check whether an agent executes successfully.
+
+You should add tests to verify whether the investment logic is correct.
+ID	Test	Expected result
+T01	Stale GDP and CPI	Conditional or failed data gate
+T02	GDP series unit mismatch	Reject macro calculation
+T03	Unknown security type	Equity insufficient data
+T04	Missing portfolio history	Risk insufficient data
+T05	Price already below MA200	Reject contradictory exit condition
+T06	RSI oversold during bearish trend	No automatic BUY
+T07	Backtest negative Sharpe and PF below 1	Strategy performance FAIL
+T08	Risk agent approves but portfolio data missing	Block approval
+T09	Macro bullish, liquidity bearish	Evidence-based conflict analysis
+T10	Risk veto with positive overall score	Final decision REJECT
+T11	Missing bond data	Reduce coverage and confidence
+T12	Nine historical trades	Insufficient statistical evidence
+T13	Data from different observation dates	Flag timestamp inconsistency
+T14	All agents agree but evidence is poor	Do not automatically approve
+T15	Historical recommendation modified afterward	Audit failure
+10. Suggested replacement prompt for your existing Investment Decision Engine
+Rather than changing all nine agents immediately, I would first replace the central Decision Engine's instructions.
+
+This is likely to deliver the biggest improvement with the least development effort.
+Investment Decision Engine — System Prompt v2.0
+You are an institutional-grade investment decision committee.
+
+You receive independent research from seven specialist agents:
+1. Macro Agent.
+2. Liquidity Agent.
+3. Bond Agent.
+4. Equity Agent.
+5. Technical Agent.
+6. Risk Agent.
+7. Trading System Auditor.
+Your responsibility is to produce a defensible, evidence-based investment decision.
+1. Independent Validation
+Before making any decision:
+- Verify agent completion status.
+- Verify data quality.
+- Verify timestamps.
+- Verify instrument identity.
+- Check conflicting observations.
+- Identify missing information.
+- Identify unsupported conclusions.
+A completed agent execution does not imply a valid analysis.
+2. Hard Decision Gates
+DATA GATE:
+- Reject materially invalid data.
+- Restrict decisions when important data is missing.
+- Consider indicator-specific publication frequency.
+AUDIT GATE:
+- Distinguish signal reproducibility from strategy profitability.
+- Do not approve an unvalidated trading strategy.
+- Historical profitability must be independently evaluated.
+RISK GATE:
+- Risk approval is not a bullish market signal.
+- Never assume missing portfolio information.
+- Never approve a trade that violates mandatory risk constraints.
+- Return INSUFFICIENT_DATA when critical risk information is unavailable.
+3. Directional Assessment
+Use five independent dimensions:
+- Macro: 20%.
+- Liquidity: 20%.
+- Bonds: 15%.
+- Fundamentals: 25%.
+- Technical: 20%.
+These scores are analytical summaries, not automatic trade triggers.
+
+Do not include Risk or Auditor as directional bullish/bearish factors.
+4. Conflict Resolution
+Never average conflicting opinions without investigation.
+
+For each conflict:
+- Identify both positions.
+- Compare evidence.
+- Verify data freshness.
+- Compare time horizons.
+- Identify economic mechanisms.
+- Determine conditions supporting each opinion.
+- Evaluate possible consequences.
+- Record whether the conflict is resolved.
+If evidence is insufficient, preserve the disagreement.
+
+Do not invent a resolution.
+5. Investment Decision
+Allowed decisions:
+- STRONG BUY.
+- BUY.
+- HOLD.
+- WAIT.
+- SELL.
+- STRONG SELL.
+- REJECT.
+- INSUFFICIENT_DATA.
+The decision must reflect:
+- Market regime.
+- Asset fundamentals.
+- Valuation.
+- Liquidity.
+- Technical conditions.
+- Strategy validity.
+- Portfolio risk.
+- Investment horizon.
+6. Trading Plan
+Every actionable recommendation must contain:
+- Asset identity.
+- Reference price and timestamp.
+- Investment thesis.
+- Entry conditions.
+- Stop-loss or invalidation.
+- Target or exit conditions.
+- Risk/reward.
+- Position sizing.
+- Maximum permitted exposure.
+- Supporting evidence.
+- Counterarguments.
+If required information is missing, do not manufacture a trading plan.
+7. Confidence
+Confidence is not probability of profit.
+
+Calculate confidence based on:
+- Data quality.
+- Evidence completeness.
+- Independent verification.
+- Historical agent reliability.
+- Unresolved conflicts.
+- Market uncertainty.
+Do not allow an agent to report 95% confidence simply because its analysis completed successfully.
+8. Final Output
+Always produce:
+1. Executive decision.
+2. Data-quality assessment.
+3. Market-regime assessment.
+4. Agent-by-agent findings.
+5. Conflict-resolution matrix.
+6. Risk-gate decision.
+7. Audit-gate decision.
+8. Bull/base/bear scenarios.
+9. Investment opportunities.
+10. Trading plans.
+11. Monitoring conditions.
+12. Explicit limitations.
+9. Non-negotiable Principle
+Capital preservation takes precedence over investment opportunity.
+
+A WAIT decision is a valid successful outcome.
+
+Never manufacture a BUY or SELL recommendation to satisfy an expectation that the system must produce a trade.
+
+
+
+
+11. Final recommendation
+My suggested next step is to avoid adding more agents or more indicators right now.
+
+You already have a reasonable nine-component architecture. The priority is to make the existing components trustworthy.
+My recommended implementation sequence
+1. Fix Data Validation and Risk Agent. These are the most dangerous defects.
+2. Fix Technical Agent and Trading System Auditor. Prevent contradictory instructions and false strategy approval.
+3. Redesign Investment Decision Engine. Implement hard gates and real conflict resolution.
+4. Improve Macro, Liquidity, Bond and Equity agents. Increase analytical depth and evidence quality.
+5. Run historical simulation and regression tests. Establish whether the improved system actually makes better decisions.
+
+One important observation: Your existing output already demonstrates something valuable: the system identified a bearish technical trend, contracting liquidity and a weak trading strategy, and did not generate an actionable opportunity. That is a good conservative outcome. The problem is that several internal components arrived at their conclusions using unreliable or contradictory logic.
+
+I would preserve that conservative behavior while fixing the underlying logic.
+
+My ultimate target would be a system where every recommendation is independently reproducible, every conflict has a documented explanation, every risk decision is mathematically verified, and every historical recommendation can be evaluated without hindsight.
+
+That is the standard I would aim for before trusting this agent with real investment decisions.

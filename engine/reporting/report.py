@@ -7,6 +7,47 @@ from typing import Any, Mapping
 
 from ..contracts import to_iso
 
+FRED_SERIES = {
+    "us_cpi_yoy": "CPIAUCSL",
+    "us_core_pce_yoy": "PCEPILFE",
+    "us_gdp_growth": "GDPC1",
+    "us_unemployment": "UNRATE",
+    "fed_funds_rate": "DFF",
+    "us_3m_yield": "DGS3MO",
+    "us_2y_yield": "DGS2",
+    "us_5y_yield": "DGS5",
+    "us_10y_yield": "DGS10",
+    "us_30y_yield": "DGS30",
+    "tips_10y": "DFII10",
+    "breakeven_5y": "T5YIE",
+    "breakeven_10y": "T10YIE",
+    "credit_spread": "BAMLH0A0HYM2",
+    "credit_spread_ig": "BAMLC0A0CM",
+    "dxy": "DTWEXBGS",
+    "usdcny": "DEXCHUS",
+    "m2": "M2SL",
+    "fed_balance_sheet": "WALCL",
+    "reverse_repo": "RPONTSYD",
+    "treasury_general_account": "WTREGEN",
+    "oil": "DCOILWTICO",
+    "gold": "NASDAQQGLDI",
+}
+
+
+def _source_references(reports: Mapping[str, Any]) -> list[dict[str, Any]]:
+    seen: set[tuple[str, str, str | None]] = set()
+    for report in reports.values():
+        for observation in report.get("observations", []) or []:
+            if not isinstance(observation, Mapping):
+                continue
+            field = str(observation.get("field") or "")
+            name = field.split(".")[-1]
+            series_id = FRED_SERIES.get(name)
+            source = observation.get("source") or ("FRED" if series_id else "unknown")
+            url = f"https://fred.stlouisfed.org/series/{series_id}" if series_id else None
+            seen.add((field, str(source), url))
+    return [{"field": field, "source": source, "url": url} for field, source, url in sorted(seen)]
+
 
 def build_report(result: Mapping[str, Any], report_type: str = "daily_global_market") -> dict[str, Any]:
     decision = result.get("decision") or {}
@@ -21,8 +62,11 @@ def build_report(result: Mapping[str, Any], report_type: str = "daily_global_mar
         "market_regime": decision.get("market_regime"),
         "executive_summary": (
             f"Decision {decision.get('decision')} in a {decision.get('market_regime')} regime; "
-            f"weighted score {decision.get('score')}; data gate {decision.get('data_gate')}, "
-            f"risk gate {decision.get('risk_gate')}."
+            f"weighted score {decision.get('score')}; data gate {decision.get('data_gate')} "
+            f"(quality {validation.get('quality_score')}), risk gate {decision.get('risk_gate')}, "
+            f"audit gate {decision.get('audit_gate')}"
+            + ("; NO ACTIONABLE TRADE" if decision.get("no_actionable_trade") else "")
+            + "."
         ),
         "macro_outlook": reports.get("macro", {}),
         "liquidity_outlook": reports.get("liquidity", {}),
@@ -35,13 +79,13 @@ def build_report(result: Mapping[str, Any], report_type: str = "daily_global_mar
         "opportunities": decision.get("opportunities", []),
         "scenarios": decision.get("scenarios", {}),
         "final_recommendations": decision.get("opportunities", []),
+        "no_actionable_trade": decision.get("no_actionable_trade"),
+        "strategy_approval": decision.get("strategy_approval"),
+        "confidence": decision.get("confidence"),
+        "confidence_basis": decision.get("confidence_basis", []),
+        "limitations": decision.get("limitations", []),
         "monitoring_requirements": reports.get("macro", {}).get("watch_indicators", []),
-        "source_references": [
-            observation.get("source")
-            for report in reports.values()
-            for observation in report.get("observations", [])
-            if observation.get("source")
-        ],
+        "source_references": _source_references(reports),
     }
 
 
@@ -80,13 +124,32 @@ def render_markdown(report: Mapping[str, Any], result: Mapping[str, Any] | None 
     lines.append("## 2. Data Quality and Limitations")
     lines.append("")
     validation = report.get("data_quality", {})
-    lines.append(_table([("Gate", validation.get("gate")), ("Status", validation.get("status")), ("Completeness", validation.get("completeness"))]))
+    components = validation.get("components", {}) or {}
+    lines.append(
+        _table(
+            [
+                ("Gate", validation.get("gate")),
+                ("Status", validation.get("status")),
+                ("Structural completeness", validation.get("completeness")),
+                ("Quality score", validation.get("quality_score")),
+                ("Freshness", components.get("freshness")),
+                ("Source reliability", components.get("source")),
+                ("Calculation validity", components.get("calculation")),
+                ("Timestamp consistency", components.get("timestamp")),
+            ]
+        )
+    )
     if validation.get("missing_fields"):
         lines.append("")
         lines.append("Missing fields: " + ", ".join(validation["missing_fields"]))
     if validation.get("stale_fields"):
         lines.append("")
         lines.append("Stale fields: " + ", ".join(validation["stale_fields"]))
+    if report.get("limitations"):
+        lines.append("")
+        lines.append("Limitations:")
+        for item in report["limitations"]:
+            lines.append(f"- {item}")
     lines.append("")
 
     lines.append("## 3. Agent Assessments")
@@ -148,8 +211,18 @@ def render_markdown(report: Mapping[str, Any], result: Mapping[str, Any] | None 
     if not conflicts:
         lines.append("No material cross-agent conflicts detected.")
     for conflict in conflicts:
-        lines.append(f"- **{', '.join(conflict.get('agents', []))}**: {conflict.get('conflict')}")
-        lines.append(f"  - Resolution: {conflict.get('resolution')}")
+        lines.append(f"### {conflict.get('conflict_id', '')} — {', '.join(conflict.get('agents', []))}")
+        lines.append(f"- Issue: {conflict.get('issue') or conflict.get('conflict')}")
+        lines.append(f"- Evidence for {conflict.get('agents', ['a'])[0]}: {', '.join(conflict.get('evidence_for_side_a', [])) or 'n/a'}")
+        lines.append(f"- Evidence for {conflict.get('agents', ['a', 'b'])[1]}: {', '.join(conflict.get('evidence_for_side_b', [])) or 'n/a'}")
+        lines.append(f"- Different horizons: {conflict.get('different_time_horizons')}")
+        lines.append(f"- Causal analysis: {conflict.get('causal_analysis')}")
+        lines.append(f"- Conditions for side A: {', '.join(conflict.get('conditions_for_side_a', []))}")
+        lines.append(f"- Conditions for side B: {', '.join(conflict.get('conditions_for_side_b', []))}")
+        lines.append(f"- Resolution: {conflict.get('resolution')}")
+        lines.append(f"- Unresolved uncertainty: {conflict.get('unresolved_uncertainty')}")
+        lines.append(f"- Decision impact: {conflict.get('decision_impact')}")
+        lines.append("")
     lines.append("")
 
     lines.append("## 12. Trading Opportunities")
@@ -180,7 +253,14 @@ def render_markdown(report: Mapping[str, Any], result: Mapping[str, Any] | None 
     lines.append("## 14. Final Recommendation")
     lines.append("")
     lines.append(f"**{decision.get('decision', 'n/a')}**")
+    if report.get("no_actionable_trade"):
+        lines.append("")
+        lines.append("**NO ACTIONABLE TRADE** under the current gates.")
     lines.append("")
+    lines.append(f"- Strategy approval: {report.get('strategy_approval') or 'n/a'}")
+    lines.append(f"- Confidence: {report.get('confidence')} (not a probability of profit)")
+    if report.get("confidence_basis"):
+        lines.append("- Confidence basis: " + "; ".join(str(item) for item in report["confidence_basis"]))
     for reason in decision.get("reasoning_summary", []):
         lines.append(f"- {reason}")
     lines.append("")
@@ -188,6 +268,14 @@ def render_markdown(report: Mapping[str, Any], result: Mapping[str, Any] | None 
     lines.append("")
     monitoring = report.get("monitoring_requirements", [])
     lines.append(", ".join(monitoring) if monitoring else "n/a")
+    lines.append("")
+    lines.append("## 16. Source References")
+    lines.append("")
+    for reference in report.get("source_references", []) or []:
+        if isinstance(reference, dict):
+            url = reference.get("url")
+            label = f"[{reference.get('source')}]({url})" if url else reference.get("source")
+            lines.append(f"- {reference.get('field')}: {label}")
     lines.append("")
     lines.append("---")
     lines.append("This report is an investment research document, not an execution instruction.")

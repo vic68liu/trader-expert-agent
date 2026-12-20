@@ -86,5 +86,6 @@ Your output is an independent liquidity assessment for the Investment Decision E
 - **FR-004** — assess central-bank, banking, market and international liquidity separately.
 - **FR-010** — FRED history for `WALCL`, `RRPONTSYD`, `WTREGEN`, `DTWEXBGS`; never infer flows from one series.
 - **FR-018** — no fabricated flows; state limitations when history is absent.
+- **FR-022** — expose each component (Fed/TGA/RRP/USD/M2) with its interpretation; missing M2 lowers confidence; never hide contradictions in a composite.
 
 Requirements and change rules: `docs/requirements.md`, `docs/traceability.md`.

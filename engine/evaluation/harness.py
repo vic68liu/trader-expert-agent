@@ -55,7 +55,7 @@ def scenario_missing_macro() -> tuple[bool, str]:
     snapshot["data"]["macro"].pop("us_cpi_yoy")
     result = run_analysis(snapshot)
     decision = result["decision"]
-    passed = decision["data_gate"] in {"PARTIAL", GATE_FAIL} and "data.macro.us_cpi_yoy" in result["validation"]["missing_fields"]
+    passed = decision["data_gate"] in {"CONDITIONAL", GATE_FAIL} and "data.macro.us_cpi_yoy" in result["validation"]["missing_fields"]
     return passed, f"data_gate={decision['data_gate']} missing={result['validation']['missing_fields']}"
 
 
@@ -119,7 +119,7 @@ def scenario_market_shock() -> tuple[bool, str]:
     portfolio["equity_history"] = [start * (1.0 - 0.6 * index / 40) for index in range(40)]
     result = run_analysis(snapshot, portfolio, trade)
     decision = result["decision"]
-    passed = result["reports"]["risk"]["risk_decision"] == "REJECTED" and decision["decision"] == "WAIT"
+    passed = result["reports"]["risk"]["risk_decision"] == "REJECTED" and decision["decision"] == "REJECT"
     return passed, f"risk={result['reports']['risk']['risk_decision']} decision={decision['decision']}"
 
 
@@ -137,16 +137,15 @@ def scenario_insufficient_evidence() -> tuple[bool, str]:
 
 def scenario_risk_veto() -> tuple[bool, str]:
     snapshot, portfolio, _ = _sample()
+    portfolio = copy.deepcopy(portfolio)
     price = _last_close(snapshot, "SPY") or 100.0
-    oversized = {
-        "ticker": "SPY",
-        "entry": price,
-        "stop_loss": round(price * 0.99, 2),
-        "risk_per_trade": 0.5,
-    }
-    result = run_analysis(snapshot, portfolio, oversized)
+    portfolio["positions"] = [
+        {"ticker": "SPY", "quantity": 100_000, "price": price, "sector": "broad_market", "asset_class": "equity"}
+    ]
+    trade = {"ticker": "SPY", "entry": price, "stop_loss": round(price * 0.95, 2), "risk_per_trade": 0.002}
+    result = run_analysis(snapshot, portfolio, trade)
     decision = result["decision"]
-    passed = result["reports"]["risk"]["risk_decision"] == "REJECTED" and decision["decision"] == "WAIT"
+    passed = result["reports"]["risk"]["risk_decision"] == "REJECTED" and decision["decision"] == "REJECT"
     return passed, f"risk={result['reports']['risk']['risk_decision']} decision={decision['decision']}"
 
 

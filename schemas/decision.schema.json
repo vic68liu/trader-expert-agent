@@ -28,7 +28,7 @@
     },
     "decision": {
       "type": "string",
-      "enum": ["STRONG_BUY", "BUY", "HOLD", "WAIT", "SELL", "STRONG_SELL", "INSUFFICIENT_DATA"]
+      "enum": ["STRONG_BUY", "BUY", "HOLD", "WAIT", "SELL", "STRONG_SELL", "REJECT", "INSUFFICIENT_DATA"]
     },
     "agent_assessments": {
       "type": "object",

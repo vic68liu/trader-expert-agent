@@ -4,6 +4,7 @@ from engine.config import EngineConfig
 from engine.scoring.decision import (
     BUY,
     INSUFFICIENT,
+    REJECT,
     WAIT,
     run_decision,
 )
@@ -41,11 +42,11 @@ class DecisionTests(unittest.TestCase):
         result = run_decision(base_reports(), validation, EngineConfig())
         self.assertEqual(result["decision"], INSUFFICIENT)
 
-    def test_risk_veto_forces_wait(self):
+    def test_risk_veto_rejects(self):
         reports = base_reports(risk={"risk_decision": "REJECTED", "risk_score": -1.0})
         result = run_decision(reports, pass_validation(), EngineConfig())
         self.assertEqual(result["risk_gate"], "VETO")
-        self.assertEqual(result["decision"], WAIT)
+        self.assertEqual(result["decision"], REJECT)
 
     def test_audit_failure_blocks_signals(self):
         reports = base_reports(auditor={"audit_result": "FAIL", "signal_validation": {"signals_checked": 2}})

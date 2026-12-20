@@ -1,4 +1,9 @@
-"""Investment Decision Engine: gates, weighted layers, conflicts, scenarios."""
+"""Investment Decision Engine v2: gates, five dimensions, evidence-based conflicts.
+
+Risk and the Auditor are independent gates, not directional scores. Missing
+dimensions are excluded (and renormalized) rather than treated as neutral, and a
+bullish candidate is capped when evidence, strategy validity or risk is missing.
+"""
 
 from __future__ import annotations
 
@@ -14,15 +19,65 @@ HOLD = "HOLD"
 WAIT = "WAIT"
 SELL = "SELL"
 STRONG_SELL = "STRONG_SELL"
+REJECT = "REJECT"
 INSUFFICIENT = "INSUFFICIENT_DATA"
 
 AGENTS = ["macro", "liquidity", "bond", "equity", "technical", "risk", "auditor"]
+DIMENSIONS = ("macro", "liquidity", "bond", "equity", "technical")
+
+CONFLICT_TEMPLATES: dict[frozenset[str], dict[str, str]] = {
+    frozenset({"macro", "liquidity"}): {
+        "issue": "Growth is constructive while liquidity is contracting",
+        "causal": "Tighter liquidity can offset growth by raising funding costs and compressing valuations.",
+        "conditions_a": "liquidity stabilizes; earnings can absorb higher funding costs",
+        "conditions_b": "earnings revisions weaken; credit spreads widen",
+        "resolution": "Require liquidity stabilization or evidence that earnings can absorb tighter funding before adding exposure.",
+        "unresolved": "Funding-cost pass-through to earnings is not directly observed.",
+    },
+    frozenset({"macro", "technical"}): {
+        "issue": "The economic horizon and the price-trend horizon disagree",
+        "causal": "Macro transmission to prices lags, so the trend may already price the macro view or vice versa.",
+        "conditions_a": "price reclaims MA20 and then MA50 on volume",
+        "conditions_b": "macro data deteriorates further while price stays below MA50",
+        "resolution": "Treat the horizons separately; require technical confirmation before entry.",
+        "unresolved": "The horizon mismatch cannot be resolved with a single snapshot.",
+    },
+    frozenset({"liquidity", "equity"}): {
+        "issue": "Fundamentals are positive while liquidity is contracting",
+        "causal": "Higher funding costs can compress multiples and earnings even when fundamentals look sound.",
+        "conditions_a": "fundamentals withstand a higher discount rate; liquidity stabilizes",
+        "conditions_b": "credit spreads widen; earnings revisions fall",
+        "resolution": "Confirm that fundamentals can withstand tighter financial conditions before adding exposure.",
+        "unresolved": "Sensitivity of earnings to funding costs is not measured.",
+    },
+    frozenset({"liquidity", "technical"}): {
+        "issue": "Liquidity is a headwind while the price trend is constructive",
+        "causal": "Liquidity shocks often hit prices with a lag; the trend may not yet reflect tighter conditions.",
+        "conditions_a": "liquidity stabilizes; the trend holds above MA50",
+        "conditions_b": "liquidity deteriorates and price loses MA50",
+        "resolution": "Prefer entries after both liquidity and price structure stop deteriorating.",
+        "unresolved": "Timing of liquidity transmission is uncertain.",
+    },
+    frozenset({"equity", "technical"}): {
+        "issue": "The asset may be attractive but entry timing is poor",
+        "causal": "Valuation and price trend operate on different horizons; cheap assets can keep falling.",
+        "conditions_a": "price reclaims MA20/MA50 with volume",
+        "conditions_b": "valuation remains unattractive after the trend reversal",
+        "resolution": "Separate attractiveness from timing; wait for technical confirmation.",
+        "unresolved": "No evidence that the current price fully reflects fundamentals.",
+    },
+}
 
 
-def _score(reports: Mapping[str, Mapping[str, Any]], key: str, field: str) -> float:
-    report = reports.get(key) or {}
+def _number(report: Mapping[str, Any] | None, field: str, statuses: tuple[str, ...] = ("completed", "partial")) -> float | None:
+    if not isinstance(report, Mapping):
+        return None
+    if report.get("status", "completed") not in statuses:
+        return None
     value = report.get(field)
-    return float(value) if isinstance(value, (int, float)) and not isinstance(value, bool) else 0.0
+    if isinstance(value, (int, float)) and not isinstance(value, bool):
+        return float(value)
+    return None
 
 
 def _classify(score: float, thresholds: Mapping[str, float]) -> str:
@@ -49,8 +104,7 @@ def _risk_gate(reports: Mapping[str, Mapping[str, Any]]) -> str:
 
 
 def _audit_gate(reports: Mapping[str, Mapping[str, Any]]) -> str:
-    auditor = reports.get("auditor") or {}
-    return str(auditor.get("audit_result") or "INSUFFICIENT_DATA")
+    return str((reports.get("auditor") or {}).get("audit_result") or "INSUFFICIENT_DATA")
 
 
 def _market_regime(reports: Mapping[str, Mapping[str, Any]]) -> str:
@@ -67,29 +121,53 @@ def _market_regime(reports: Mapping[str, Mapping[str, Any]]) -> str:
     return "cautious"
 
 
-def _conflicts(layer_scores: Mapping[str, float]) -> list[dict[str, Any]]:
+def _evidence(report: Mapping[str, Any], limit: int = 3) -> list[str]:
+    items: list[str] = []
+    for entry in (report.get("evidence") or [])[:limit]:
+        if isinstance(entry, Mapping) and entry.get("claim"):
+            items.append(str(entry["claim"]))
+    for finding in (report.get("findings") or [])[:limit]:
+        if len(items) >= limit:
+            break
+        items.append(str(finding))
+    return items[:limit]
+
+
+def _conflicts(scores: Mapping[str, float | None], reports: Mapping[str, Mapping[str, Any]], candidate: str) -> list[dict[str, Any]]:
     conflicts: list[dict[str, Any]] = []
-    names = list(layer_scores)
+    names = [name for name in DIMENSIONS if scores.get(name) is not None]
     for index, first in enumerate(names):
         for second in names[index + 1 :]:
-            first_score = layer_scores[first]
-            second_score = layer_scores[second]
-            if first_score >= 0.15 and second_score <= -0.15:
-                conflicts.append(
-                    {
-                        "agents": [first, second],
-                        "conflict": f"{first} is positive ({first_score:+.2f}) while {second} is negative ({second_score:+.2f})",
-                        "resolution": "Require the negative factor to stabilize or improve the risk/reward before adding exposure",
-                    }
-                )
-            elif first_score <= -0.15 and second_score >= 0.15:
-                conflicts.append(
-                    {
-                        "agents": [first, second],
-                        "conflict": f"{first} is negative ({first_score:+.2f}) while {second} is positive ({second_score:+.2f})",
-                        "resolution": "Treat the positive factor as unconfirmed until the negative factor reverses",
-                    }
-                )
+            a = float(scores[first])  # type: ignore[arg-type]
+            b = float(scores[second])  # type: ignore[arg-type]
+            if not ((a >= 0.15 and b <= -0.15) or (a <= -0.15 and b >= 0.15)):
+                continue
+            positive, negative = (first, second) if a >= 0.15 else (second, first)
+            template = CONFLICT_TEMPLATES.get(frozenset({first, second}), {})
+            impact = "WAIT" if candidate in (BUY, STRONG_BUY) else "monitor"
+            conflicts.append(
+                {
+                    "conflict_id": f"C{len(conflicts) + 1:03d}",
+                    "agents": [positive, negative],
+                    "conflict": template.get("issue", f"{positive} is positive while {negative} is negative"),
+                    "issue": template.get("issue", f"{positive} is positive while {negative} is negative"),
+                    "evidence_for_side_a": _evidence(reports.get(positive) or {}),
+                    "evidence_for_side_b": _evidence(reports.get(negative) or {}),
+                    "different_time_horizons": frozenset({first, second}) in (
+                        frozenset({"macro", "technical"}),
+                        frozenset({"equity", "technical"}),
+                    ),
+                    "causal_analysis": template.get("causal", "The two dimensions may respond to different drivers and horizons."),
+                    "conditions_for_side_a": [template.get("conditions_a", f"{positive} evidence strengthens")],
+                    "conditions_for_side_b": [template.get("conditions_b", f"{negative} evidence strengthens")],
+                    "resolution": template.get(
+                        "resolution",
+                        f"Require {negative} to stabilize before acting on {positive}; preserve the disagreement.",
+                    ),
+                    "unresolved_uncertainty": template.get("unresolved", "The evidence does not identify which side will dominate."),
+                    "decision_impact": impact,
+                }
+            )
     return conflicts
 
 
@@ -107,7 +185,7 @@ def _scenarios(reports: Mapping[str, Mapping[str, Any]]) -> dict[str, Any]:
             "expected_market_behavior": "Risk appetite improves and equities trend higher.",
             "beneficiaries": ["equities", "cyclical sectors", "commodities"],
             "losers": ["long-duration bonds if yields rise", "defensive assets"],
-            "invalidation": ["liquidity deteriorates again", "breakout fails and reverses"],
+            "invalidation": ["liquidity deteriorates again", "breakout fails"],
         },
         "base": {
             "triggering_conditions": [
@@ -120,11 +198,7 @@ def _scenarios(reports: Mapping[str, Mapping[str, Any]]) -> dict[str, Any]:
             "invalidation": ["a regime change in growth or liquidity"],
         },
         "bear": {
-            "triggering_conditions": [
-                "growth deteriorates into recession",
-                "credit spreads widen",
-                "risk limits are breached",
-            ],
+            "triggering_conditions": ["growth deteriorates", "credit spreads widen", "risk limits are breached"],
             "expected_market_behavior": "Equities decline and volatility rises; capital preservation dominates.",
             "beneficiaries": ["government bonds", "USD", "gold"],
             "losers": ["equities", "credit", "leveraged positions"],
@@ -133,14 +207,12 @@ def _scenarios(reports: Mapping[str, Mapping[str, Any]]) -> dict[str, Any]:
     }
 
 
-def _opportunities(reports: Mapping[str, Mapping[str, Any]], risk_gate: str) -> list[dict[str, Any]]:
-    if risk_gate == "VETO":
+def _opportunities(reports: Mapping[str, Mapping[str, Any]], decision: str) -> list[dict[str, Any]]:
+    if decision not in (BUY, STRONG_BUY):
         return []
     equity = reports.get("equity") or {}
     technical = reports.get("technical") or {}
-    technical_by_ticker = {
-        asset["ticker"]: asset for asset in technical.get("assets", []) if isinstance(asset, Mapping)
-    }
+    technical_by_ticker = {asset["ticker"]: asset for asset in technical.get("assets", []) if isinstance(asset, Mapping)}
     opportunities: list[dict[str, Any]] = []
     for asset in equity.get("assets", []):
         if not isinstance(asset, Mapping) or asset.get("investment_outlook") != "positive":
@@ -206,63 +278,77 @@ def run_decision(
     proposed_trade: Mapping[str, Any] | None = None,
 ) -> dict[str, Any]:
     config = config or EngineConfig()
-    weights = config.normalized_weights()
+    base_weights = config.normalized_weights()
     thresholds = config.thresholds
 
-    macro_score = _score(reports, "macro", "macro_score")
-    liquidity_score = _score(reports, "liquidity", "liquidity_score")
-    bond_score = _score(reports, "bond", "bond_score")
-    equity_score = _score(reports, "equity", "fundamental_score")
-    technical_score = _score(reports, "technical", "technical_score")
-    risk_score = _score(reports, "risk", "risk_score")
-
-    fundamentals_score = (equity_score + bond_score) / 2.0
-    layer_scores = {
-        "macro": round(macro_score, 3),
-        "liquidity": round(liquidity_score, 3),
-        "fundamentals": round(fundamentals_score, 3),
-        "technical": round(technical_score, 3),
-        "risk": round(risk_score, 3),
+    scores: dict[str, float | None] = {
+        "macro": _number(reports.get("macro"), "macro_score"),
+        "liquidity": _number(reports.get("liquidity"), "liquidity_score"),
+        "bond": _number(reports.get("bond"), "bond_score"),
+        "equity": _number(reports.get("equity"), "fundamental_score"),
+        "technical": _number(reports.get("technical"), "technical_score"),
     }
-
-    weighted = (
-        weights.get("macro", 0) * macro_score
-        + weights.get("liquidity", 0) * liquidity_score
-        + weights.get("fundamentals", 0) * fundamentals_score
-        + weights.get("technical", 0) * technical_score
-        + weights.get("risk", 0) * risk_score
-    )
+    available = {name: value for name, value in scores.items() if value is not None}
+    total_weight = sum(base_weights.get(name, 0.0) for name in available)
+    effective_weights = {
+        name: (base_weights.get(name, 0.0) / total_weight if total_weight else 0.0) for name in available
+    }
+    weighted = sum(effective_weights[name] * value for name, value in available.items()) if total_weight else 0.0
+    excluded = [name for name, value in scores.items() if value is None]
 
     data_gate = validation.gate
     risk_gate = _risk_gate(reports)
     audit_gate = _audit_gate(reports)
-    signals_checked = (reports.get("auditor") or {}).get("signal_validation", {}).get("signals_checked", 0)
-    conflicts = _conflicts(layer_scores)
+    strategy_approval = (reports.get("auditor") or {}).get("strategy_approval")
     candidate = _classify(weighted, thresholds)
+    conflicts = _conflicts(scores, reports, candidate)
 
-    status = "completed"
     decision = candidate
     reasoning: list[str] = []
+    status = "completed"
+
     if data_gate == "FAIL":
         decision = INSUFFICIENT
         status = "insufficient_data"
         reasoning.append("Data-integrity gate failed: no reliable recommendation is possible.")
     elif risk_gate == "VETO":
+        decision = REJECT
+        reasoning.append("Risk veto: mandatory portfolio limits are breached; the trade is rejected.")
+    elif risk_gate == "INSUFFICIENT_DATA":
+        decision = INSUFFICIENT
+        status = "insufficient_data"
+        reasoning.append("Risk gate: portfolio information is missing, so no trade can be authorized.")
+    elif audit_gate == "FAIL":
         decision = WAIT
-        reasoning.append("Risk veto: mandatory portfolio limits are breached, so no new exposure is approved.")
-    elif audit_gate == "FAIL" and signals_checked:
-        decision = WAIT
-        reasoning.append("Trading-system audit failed: signals cannot be treated as validated.")
+        reasoning.append("Strategy audit failed: no strategy-based trade is permitted.")
     else:
-        reasoning.append(f"Weighted layer score {weighted:+.3f} maps to {candidate}.")
+        reasoning.append(f"Weighted five-dimension score {weighted:+.3f} maps to {candidate}.")
+        if candidate in (BUY, STRONG_BUY):
+            if "equity" in excluded:
+                decision = WAIT
+                reasoning.append("Equity evidence is insufficient, so a bullish decision is capped at WAIT.")
+            elif audit_gate == "CONDITIONAL_PASS" and candidate == STRONG_BUY:
+                decision = BUY
+                reasoning.append("Strategy approval is RESEARCH_ONLY; conviction is capped at BUY.")
+            elif data_gate != "PASS":
+                decision = HOLD
+                reasoning.append("Data gate is CONDITIONAL; a bullish decision is capped at HOLD.")
+            elif conflicts:
+                decision = HOLD
+                reasoning.append("Unresolved cross-dimension conflicts cap a bullish decision at HOLD.")
+        if decision == STRONG_BUY and risk_gate == "RESTRICTED":
+            decision = BUY
+            reasoning.append("Risk restrictions cap STRONG_BUY at BUY.")
+        if "equity" in excluded and decision in (BUY, STRONG_BUY, HOLD):
+            decision = WAIT
+            reasoning.append("Equity evidence is insufficient; no new position is authorized (WAIT).")
 
     if conflicts:
-        reasoning.append(f"{len(conflicts)} cross-agent conflict(s) preserved rather than averaged away.")
+        reasoning.append(f"{len(conflicts)} structured conflict(s) preserved; no score averaging.")
     if risk_gate == "RESTRICTED":
-        reasoning.append("Risk gate is restricted: exposure is allowed only within the stated restrictions.")
-
-    if decision in (STRONG_BUY, BUY) and risk_gate in ("VETO", "INSUFFICIENT_DATA"):
-        decision = WAIT
+        reasoning.append("Risk gate is restricted: exposure only within the stated restrictions.")
+    if excluded:
+        reasoning.append(f"Excluded dimensions (no evidence): {', '.join(excluded)}.")
 
     confidences = [
         report.get("confidence")
@@ -270,19 +356,45 @@ def run_decision(
         if isinstance(report, Mapping) and isinstance(report.get("confidence"), (int, float))
     ]
     average_confidence = sum(confidences) / len(confidences) if confidences else 0.0
-    penalty = 0.05 * len(conflicts)
-    confidence = max(0.0, min(1.0, average_confidence * 0.6 + validation.completeness * 0.4 - penalty))
-    if data_gate == "FAIL":
-        confidence = 0.0
+    confidence = (
+        0.45 * average_confidence
+        + 0.35 * validation.quality_score
+        + 0.20 * (1.0 if audit_gate == "PASS" else 0.0)
+    )
+    confidence -= 0.04 * len(conflicts)
+    if "equity" in excluded:
+        confidence -= 0.10
+    if risk_gate == "RESTRICTED":
+        confidence -= 0.05
+    if risk_gate == "INSUFFICIENT_DATA":
+        confidence -= 0.15
+    if data_gate != "PASS":
+        confidence -= 0.05
+    confidence = max(0.0, min(1.0, confidence))
+    confidence_basis = [
+        f"average agent confidence {average_confidence:.2f}",
+        f"data quality {validation.quality_score:.2f}",
+        f"audit gate {audit_gate}",
+        f"{len(conflicts)} unresolved conflicts",
+        f"excluded dimensions: {', '.join(excluded) or 'none'}",
+    ]
 
     risk_warnings: list[str] = []
     for agent in ("risk", "liquidity", "bond", "auditor"):
         for warning in (reports.get(agent) or {}).get("risks", []) or []:
             risk_warnings.append(f"{agent}: {warning}")
 
-    opportunities = _opportunities(reports, risk_gate)
-    if decision in (WAIT, INSUFFICIENT) and risk_gate == "VETO":
-        opportunities = []
+    limitations: list[str] = []
+    for path in validation.missing_fields:
+        limitations.append(f"missing: {path}")
+    for path in validation.stale_fields:
+        limitations.append(f"stale: {path}")
+    for agent in AGENTS:
+        for item in (reports.get(agent) or {}).get("limitations", []) or []:
+            limitations.append(f"{agent}: {item}")
+
+    opportunities = _opportunities(reports, decision)
+    no_actionable_trade = not opportunities
 
     result = {
         "agent": "investment_decision_engine",
@@ -292,19 +404,27 @@ def run_decision(
         "data_gate": data_gate,
         "risk_gate": risk_gate,
         "audit_gate": audit_gate,
+        "strategy_approval": strategy_approval,
         "decision": decision,
         "score": round(weighted, 4),
-        "weights": weights,
-        "layer_scores": layer_scores,
+        "candidate": candidate,
+        "weights": base_weights,
+        "effective_weights": {name: round(value, 4) for name, value in effective_weights.items()},
+        "dimension_scores": scores,
+        "excluded_dimensions": excluded,
+        "layer_scores": {name: value for name, value in scores.items()},
         "agent_assessments": _assessments(reports),
         "conflicts": conflicts,
         "scenarios": _scenarios(reports),
         "opportunities": opportunities,
+        "no_actionable_trade": no_actionable_trade,
         "risk_warnings": risk_warnings,
         "confidence": round(confidence, 3),
+        "confidence_basis": confidence_basis,
         "human_approval_required": True,
         "reasoning_summary": reasoning,
         "data_quality": validation.status,
-        "limitations": list(validation.missing_fields),
+        "quality_score": validation.quality_score,
+        "limitations": limitations,
     }
     return result

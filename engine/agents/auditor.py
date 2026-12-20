@@ -14,6 +14,11 @@ CONDITIONAL = "CONDITIONAL_PASS"
 FAIL = "FAIL"
 INSUFFICIENT = "INSUFFICIENT_DATA"
 
+MIN_TRADES = 20
+MIN_SHARPE = 0.0
+MIN_PROFIT_FACTOR = 1.0
+MAX_DRAWDOWN = -0.25
+
 
 def _lookahead_risk(bars: list[Mapping[str, Any]], snapshot: Mapping[str, Any]) -> tuple[bool, str | None]:
     dates = [parse_datetime(bar.get("date")) for bar in bars]
@@ -120,17 +125,43 @@ def analyze(snapshot: Mapping[str, Any]) -> dict[str, Any]:
                 }
             )
 
-    if lookahead_flag:
+    has_high = any(discrepancy["severity"] == "high" for discrepancy in discrepancies)
+    if lookahead_flag or has_high:
+        signal_audit = FAIL
+    elif checked == 0:
+        signal_audit = INSUFFICIENT
+    elif verified == checked:
+        signal_audit = PASS
+    else:
+        signal_audit = INSUFFICIENT
+
+    trades = backtest.get("trades")
+    sharpe = backtest.get("sharpe")
+    profit_factor = backtest.get("profit_factor")
+    drawdown = backtest.get("max_drawdown")
+    if primary_strategy is None or trades is None:
+        performance_audit = INSUFFICIENT
+    elif trades < MIN_TRADES:
+        performance_audit = INSUFFICIENT
+    elif (sharpe is not None and sharpe <= MIN_SHARPE) or (
+        profit_factor is not None and profit_factor < MIN_PROFIT_FACTOR
+    ) or (drawdown is not None and drawdown <= MAX_DRAWDOWN):
+        performance_audit = FAIL
+    else:
+        performance_audit = PASS
+    robustness = INSUFFICIENT
+
+    if signal_audit == FAIL or performance_audit == FAIL:
         audit_result = FAIL
-        severity = "critical"
-    elif any(discrepancy["severity"] == "high" for discrepancy in discrepancies):
-        audit_result = FAIL
-        severity = "high"
-    elif discrepancies:
+        strategy_approval = "REJECT"
+        severity = "critical" if lookahead_flag else "high"
+    elif signal_audit == INSUFFICIENT or performance_audit == INSUFFICIENT or robustness == INSUFFICIENT:
         audit_result = CONDITIONAL
+        strategy_approval = "RESEARCH_ONLY"
         severity = "medium"
     else:
-        audit_result = PASS if verified == checked and not lookahead_flag else CONDITIONAL
+        audit_result = PASS
+        strategy_approval = "APPROVED"
         severity = "low"
 
     bias_checks = {
@@ -140,7 +171,8 @@ def analyze(snapshot: Mapping[str, Any]) -> dict[str, Any]:
     }
 
     report.findings.append(
-        f"Audited {checked} signal(s); {verified} reproducible; result {audit_result}."
+        f"Signal reproducibility: {signal_audit}; performance: {performance_audit}; "
+        f"robustness: {robustness}; overall: {audit_result} ({strategy_approval})."
     )
     if discrepancies:
         report.findings.append(f"{len(discrepancies)} discrepancy(ies) found.")
@@ -148,8 +180,13 @@ def analyze(snapshot: Mapping[str, Any]) -> dict[str, Any]:
         report.risks.append("Look-ahead risk detected in price history.")
     if primary_strategy:
         report.findings.append(
-            f"Backtest of {primary_strategy}: CAGR {backtest['cagr']}, Sharpe {backtest['sharpe']}, max drawdown {backtest['max_drawdown']}."
+            f"Backtest of {primary_strategy}: CAGR {backtest['cagr']}, Sharpe {sharpe}, "
+            f"max drawdown {drawdown}, trades {trades}."
         )
+    if trades is not None and trades < MIN_TRADES:
+        report.risks.append(f"Only {trades} historical trades (<{MIN_TRADES}); statistical evidence is insufficient.")
+    if performance_audit == FAIL:
+        report.risks.append("Backtest profitability/risk-adjusted performance failed the approval thresholds.")
     if backtest["win_rate"] is not None:
         report.risks.append("A high win rate alone does not imply a profitable or robust strategy.")
 
@@ -159,7 +196,7 @@ def analyze(snapshot: Mapping[str, Any]) -> dict[str, Any]:
         calculation=f"checked={checked}, verified={verified}, discrepancies={len(discrepancies)}",
     )
 
-    report.confidence = round(0.5 + 0.4 * (verified / checked if checked else 0.0), 2)
+    report.confidence = round(0.4 + 0.3 * (verified / checked if checked else 0.0) + 0.2 * (1 if performance_audit == PASS else 0.0), 2)
     report.data_quality = "verified" if not discrepancies else "partial"
     report.watch_indicators.extend(["signal_reproducibility", "out_of_sample_performance", "transaction_costs"])
 
@@ -181,6 +218,16 @@ def analyze(snapshot: Mapping[str, Any]) -> dict[str, Any]:
             },
             "backtest": backtest,
             "bias_checks": bias_checks,
+            "signal_audit": signal_audit,
+            "performance_audit": performance_audit,
+            "robustness": robustness,
+            "strategy_approval": strategy_approval,
+            "thresholds": {
+                "min_trades": MIN_TRADES,
+                "min_sharpe": MIN_SHARPE,
+                "min_profit_factor": MIN_PROFIT_FACTOR,
+                "max_drawdown": MAX_DRAWDOWN,
+            },
             "audit_result": audit_result,
             "severity": severity,
             "recommendations": recommendations,

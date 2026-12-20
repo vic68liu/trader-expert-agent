@@ -138,16 +138,30 @@ def _analyze_ticker(snapshot: Mapping[str, Any], ticker: str) -> dict[str, Any]:
 
     entry_conditions: list[str] = []
     exit_conditions: list[str] = []
-    if levels["resistance"]:
-        entry_conditions.append(f"Buy on a confirmed close above resistance {levels['resistance'][0]} with above-average volume")
-    if levels["support"]:
+    notes: list[str] = []
+    bullish = daily_trend in ("bullish", "strong_bullish")
+    bearish = daily_trend in ("bearish", "strong_bearish")
+    all_bearish = bearish and weekly_trend in ("bearish", "strong_bearish") and monthly_trend in ("bearish", "strong_bearish")
+
+    if all_bearish:
+        entry_conditions.append("Avoid new long positions: daily, weekly and monthly trends are all bearish")
+        entry_conditions.append("Reassess only after a close above MA20, then MA50, with above-average volume")
+    elif levels["resistance"]:
+        entry_conditions.append(f"Buy only on a confirmed close above resistance {levels['resistance'][0]} with above-average volume")
+    if bullish and levels["support"]:
         entry_conditions.append(f"Buy a pullback toward support {levels['support'][0]} while the trend stays intact")
+    if levels["support"]:
         exit_conditions.append(f"Exit on a confirmed close below support {levels['support'][0]}")
     ma200_value = _last_defined(ma200)
-    if ma200_value is not None:
+    price_value = daily_closes[-1]
+    if ma200_value is not None and price_value > ma200_value:
         exit_conditions.append(f"Exit on a close below MA200 {round(ma200_value, 2)}")
-    if rsi14 is not None and rsi14 > 70:
-        entry_conditions.append("Avoid chasing; RSI is overbought")
+    if rsi14 is not None and rsi14 > 70 and bullish:
+        entry_conditions.append("Avoid chasing: RSI is overbought")
+    if rsi14 is not None and rsi14 < 30 and bearish:
+        notes.append("RSI is oversold inside a bearish trend; oversold can persist and is not a buy signal")
+    if bearish and levels["support"] and price_value < levels["support"][0]:
+        notes.append("Price is already below the nearest support level; treat it as an invalidation, not a new entry")
 
     score = TREND_SCORE.get(daily_trend, 0.0) * 0.6 + {
         DIRECTION_POSITIVE: 0.3,
@@ -182,6 +196,7 @@ def _analyze_ticker(snapshot: Mapping[str, Any], ticker: str) -> dict[str, Any]:
         "resistance_levels": levels["resistance"],
         "entry_conditions": entry_conditions,
         "exit_conditions": exit_conditions,
+        "notes": notes,
         "score": round(max(-1.0, min(1.0, score)), 3),
         "limitations": [],
     }
@@ -235,6 +250,8 @@ def analyze(snapshot: Mapping[str, Any]) -> dict[str, Any]:
             report.risks.append(
                 f"{item['ticker']} daily and weekly trends disagree ({item['trend']['daily']} vs {item['trend']['weekly']})."
             )
+        for note in item.get("notes", []):
+            report.risks.append(f"{item['ticker']}: {note}")
 
     report.findings.append(
         f"Overall technical stance {primary['trend']['daily']} with {primary['momentum']} momentum and {primary['volatility']} volatility."
@@ -253,6 +270,7 @@ def analyze(snapshot: Mapping[str, Any]) -> dict[str, Any]:
             "resistance_levels": primary["resistance_levels"],
             "entry_conditions": primary["entry_conditions"],
             "exit_conditions": primary["exit_conditions"],
+            "notes": primary.get("notes", []),
             "technical_score": round(max(-1.0, min(1.0, score)), 3),
             "assets": assets,
         }

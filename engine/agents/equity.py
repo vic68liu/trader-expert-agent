@@ -90,6 +90,26 @@ def _outlook(valuation: str, quality: str, growth: str, rs: float | None) -> str
     return DIRECTION_NEUTRAL
 
 
+EVIDENCE_KEYS = (
+    "pe",
+    "forward_pe",
+    "revenue_growth",
+    "earnings_growth",
+    "roe",
+    "debt_equity",
+    "free_cash_flow_margin",
+    "expense_ratio",
+    "aum",
+    "tracking_error",
+    "holdings",
+    "index",
+)
+
+
+def _has_evidence(fund: Mapping[str, Any]) -> bool:
+    return any(fund.get(key) not in (None, "") for key in EVIDENCE_KEYS)
+
+
 def analyze(snapshot: Mapping[str, Any]) -> dict[str, Any]:
     report = new_report("equity_agent", snapshot)
     entries = equity_entries(snapshot)
@@ -100,50 +120,71 @@ def analyze(snapshot: Mapping[str, Any]) -> dict[str, Any]:
         report.status = "insufficient_data"
         report.confidence = 0.0
         report.limitations.append("no equity universe supplied")
-        report.extra.update({"market_outlook": DIRECTION_NEUTRAL, "sector_analysis": [], "assets": [], "fundamental_score": 0.0})
+        report.extra.update(
+            {
+                "market_outlook": "unknown",
+                "sector_analysis": [],
+                "assets": [],
+                "fundamental_score": None,
+                "evidence_coverage": 0.0,
+            }
+        )
         return report.to_dict()
 
     assets: list[dict[str, Any]] = []
     scores: list[float] = []
     sector_scores: dict[str, list[float]] = {}
-    covered = 0
+    sufficient = 0
 
     for entry in entries:
         ticker = str(entry.get("ticker") or "")
         if not ticker:
             continue
         fund = fundamentals(snapshot, ticker)
-        if fund:
-            covered += 1
+        evidence_ok = _has_evidence(fund)
         pe = numeric(fund, "pe")
         valuation = _valuation(pe)
         quality = _quality(fund)
         growth = _growth(fund)
         ticker_closes = closes(snapshot, ticker)
         rs = relative_strength(ticker_closes, benchmark_closes) if benchmark_closes and ticker_closes else None
-        outlook = _outlook(valuation, quality, growth, rs)
+        sector = str(entry.get("sector") or "unknown")
+        asset_type = str(entry.get("asset_type") or "unknown")
+        identity_ok = asset_type in {"stock", "etf", "index"}
+
+        asset: dict[str, Any] = {
+            "ticker": ticker,
+            "asset_type": asset_type,
+            "exchange": entry.get("exchange"),
+            "name": entry.get("name"),
+            "sector": sector,
+            "instrument_identity_ok": identity_ok,
+            "fundamental_quality": quality,
+            "valuation": valuation,
+            "growth": growth,
+            "relative_strength": "unknown" if rs is None else ("positive" if rs > 0 else "negative"),
+            "relative_strength_pct": None if rs is None else round(rs, 2),
+            "evidence": "sufficient" if evidence_ok else "insufficient",
+            "investment_outlook": "insufficient" if not evidence_ok else _outlook(valuation, quality, growth, rs),
+            "risks": [],
+            "score": None,
+        }
+        if not identity_ok:
+            asset["risks"].append("instrument identity is not established")
+        if not evidence_ok:
+            asset["risks"].append("no valuation, growth or ETF profile (index/AUM/expense/tracking)")
+            assets.append(asset)
+            continue
+
+        sufficient += 1
         score = VALUATION_SCORE.get(valuation, 0.0)
         score += {"high": 0.35, "low": -0.35}.get(quality, 0.0)
         score += {"strong": 0.3, "contracting": -0.3}.get(growth, 0.0)
         if rs is not None:
             score += 0.2 if rs > 2 else -0.2 if rs < -2 else 0.0
         scores.append(score)
-        sector = str(entry.get("sector") or "unknown")
         sector_scores.setdefault(sector, []).append(score)
-
-        asset = {
-            "ticker": ticker,
-            "asset_type": entry.get("asset_type", "stock"),
-            "sector": sector,
-            "fundamental_quality": quality,
-            "valuation": valuation,
-            "growth": growth,
-            "relative_strength": "unknown" if rs is None else ("positive" if rs > 0 else "negative"),
-            "relative_strength_pct": None if rs is None else round(rs, 2),
-            "investment_outlook": outlook,
-            "risks": [],
-            "score": round(score, 3),
-        }
+        asset["score"] = round(score, 3)
         if valuation in ("expensive", "very_expensive"):
             asset["risks"].append("valuation is stretched relative to earnings")
         if quality == "low":
@@ -152,9 +193,26 @@ def analyze(snapshot: Mapping[str, Any]) -> dict[str, Any]:
             asset["risks"].append("fundamentals are contracting")
         assets.append(asset)
 
-    average_score = sum(scores) / len(scores) if scores else 0.0
-    label = strength_label(average_score)
-    market_outlook = DIRECTION_POSITIVE if "bullish" in label else DIRECTION_NEGATIVE if "bearish" in label else DIRECTION_NEUTRAL
+    if sufficient == 0:
+        market_outlook = "unknown"
+        fundamental_score = None
+        average_score = None
+        report.status = "insufficient_data"
+        report.confidence = 0.0
+        report.limitations.append(
+            "no valuation, growth or ETF profile for any instrument; equity research cannot be completed"
+        )
+        report.findings.append("Equity evidence is insufficient; no neutral score is asserted.")
+    else:
+        average_score = sum(scores) / len(scores)
+        fundamental_score = average_score
+        label = strength_label(average_score)
+        market_outlook = DIRECTION_POSITIVE if "bullish" in label else DIRECTION_NEGATIVE if "bearish" in label else DIRECTION_NEUTRAL
+        report.confidence = round(0.3 + 0.5 * (sufficient / len(assets)), 2)
+        report.findings.append(
+            f"Equity outlook {market_outlook}; average fundamental score {average_score:+.2f} "
+            f"across {sufficient}/{len(assets)} instruments with sufficient evidence."
+        )
 
     sector_analysis = [
         {
@@ -166,19 +224,16 @@ def analyze(snapshot: Mapping[str, Any]) -> dict[str, Any]:
         for sector, values in sorted(sector_scores.items())
     ]
 
-    report.confidence = round(0.4 + 0.5 * (covered / len(assets) if assets else 0.0), 2)
-    report.data_quality = "verified" if covered == len(assets) and assets else "partial"
-    report.findings.append(
-        f"Equity outlook {market_outlook}; average fundamental score {average_score:+.2f} across {len(assets)} assets."
-    )
+    report.data_quality = "verified" if sufficient == len(assets) and assets else "partial"
     for asset in assets:
-        add_evidence(
-            report,
-            f"{asset['ticker']}: valuation={asset['valuation']}, quality={asset['fundamental_quality']}, growth={asset['growth']}",
-            calculation=f"score={asset['score']}",
-        )
-        if asset["valuation"] in ("expensive", "very_expensive"):
-            report.risks.append(f"{asset['ticker']} valuation is stretched.")
+        if asset["evidence"] == "sufficient":
+            add_evidence(
+                report,
+                f"{asset['ticker']}: valuation={asset['valuation']}, quality={asset['fundamental_quality']}, growth={asset['growth']}",
+                calculation=f"score={asset['score']}",
+            )
+        else:
+            report.risks.append(f"{asset['ticker']}: equity evidence insufficient; excluded from the directional score.")
 
     report.watch_indicators.extend(["earnings_revisions", "sector_rotation", "valuation_multiples"])
 
@@ -187,7 +242,8 @@ def analyze(snapshot: Mapping[str, Any]) -> dict[str, Any]:
             "market_outlook": market_outlook,
             "sector_analysis": sector_analysis,
             "assets": assets,
-            "fundamental_score": round(max(-1.0, min(1.0, average_score)), 3),
+            "fundamental_score": None if fundamental_score is None else round(max(-1.0, min(1.0, fundamental_score)), 3),
+            "evidence_coverage": round(sufficient / len(assets), 3) if assets else 0.0,
         }
     )
     return report.to_dict()

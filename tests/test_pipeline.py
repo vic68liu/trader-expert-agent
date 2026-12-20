@@ -48,7 +48,8 @@ class PipelineTests(unittest.TestCase):
         self.assertGreater(sizing["recommended_quantity"], 0)
 
     def test_auditor_passes_reproducible_signals(self):
-        self.assertEqual(self.result["reports"]["auditor"]["audit_result"], "PASS")
+        self.assertEqual(self.result["reports"]["auditor"]["signal_audit"], "PASS")
+        self.assertIn(self.result["reports"]["auditor"]["audit_result"], {"PASS", "CONDITIONAL_PASS"})
 
     def test_markdown_has_required_sections(self):
         markdown = self.result["markdown"]
@@ -65,7 +66,7 @@ class PipelineTests(unittest.TestCase):
         snapshot = json.loads(json.dumps(self.snapshot))
         snapshot["data"]["macro"].pop("us_cpi_yoy")
         result = run_analysis(snapshot)
-        self.assertIn(result["decision"]["data_gate"], {"PARTIAL", "FAIL"})
+        self.assertIn(result["decision"]["data_gate"], {"CONDITIONAL", "FAIL"})
 
 
 if __name__ == "__main__":
