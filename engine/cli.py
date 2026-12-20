@@ -328,7 +328,7 @@ def cmd_fetch_prices(args: argparse.Namespace) -> int:
         for ticker in args.ticker:
             if args.provider == "yahoo":
                 price_history[ticker] = connector.price_history(ticker, args.range, args.interval)
-            elif args.provider == "akshare":
+            elif args.provider in ("akshare", "eastmoney"):
                 price_history[ticker] = connector.price_history(ticker, args.start, args.end)
             else:
                 price_history[ticker] = connector.price_history(ticker)
@@ -368,7 +368,7 @@ def cmd_fetch_snapshot(args: argparse.Namespace) -> int:
             for ticker in args.ticker or []:
                 if args.price_provider == "yahoo":
                     price_history[ticker] = provider.price_history(ticker, args.range, args.interval)
-                elif args.price_provider == "akshare":
+                elif args.price_provider in ("akshare", "eastmoney"):
                     price_history[ticker] = provider.price_history(ticker, args.start, args.end)
                 else:
                     price_history[ticker] = provider.price_history(ticker)
@@ -502,7 +502,7 @@ def build_parser() -> argparse.ArgumentParser:
     fred.set_defaults(func=cmd_fetch_fred)
 
     fetch_prices = subparsers.add_parser("fetch-prices", help="fetch price history from a market provider")
-    fetch_prices.add_argument("--provider", choices=["yahoo", "stooq", "akshare"], default="yahoo")
+    fetch_prices.add_argument("--provider", choices=["yahoo", "stooq", "akshare", "eastmoney"], default="yahoo")
     fetch_prices.add_argument("--ticker", action="append", required=True)
     fetch_prices.add_argument("--range", default="2y")
     fetch_prices.add_argument("--interval", default="1d")
@@ -518,7 +518,7 @@ def build_parser() -> argparse.ArgumentParser:
     )
     fetch_snapshot.add_argument("--fred-config", help="FRED config with series + history")
     fetch_snapshot.add_argument("--api-key", help="defaults to FRED_API_KEY")
-    fetch_snapshot.add_argument("--price-provider", choices=["akshare", "yahoo", "stooq", "none"], default="akshare")
+    fetch_snapshot.add_argument("--price-provider", choices=["eastmoney", "akshare", "yahoo", "stooq", "none"], default="akshare")
     fetch_snapshot.add_argument("--ticker", action="append", help="price ticker (repeatable)")
     fetch_snapshot.add_argument("--start")
     fetch_snapshot.add_argument("--end")

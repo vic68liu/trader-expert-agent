@@ -86,7 +86,73 @@ class StooqConnector:
         return bars
 
 
-PROVIDERS = {"yahoo": YahooFinanceConnector, "stooq": StooqConnector, "akshare": AkShareConnector}
+class EastmoneyConnector:
+    """Eastmoney (东方财富) daily kline adapter, no extra dependency."""
+
+    KLINE_URL = "https://push2his.eastmoney.com/api/qt/stock/kline/get"
+
+    def __init__(self, fetcher=fetch_json) -> None:
+        self.fetcher = fetcher
+
+    @staticmethod
+    def secid(symbol: str) -> str:
+        market = "1" if symbol and symbol[0] in "569" else "0"
+        return f"{market}.{symbol}"
+
+    def price_history(
+        self,
+        symbol: str,
+        start_date: str | None = None,
+        end_date: str | None = None,
+        adjust: str = "qfq",
+    ) -> list[dict[str, Any]]:
+        fqt = {"none": 0, "": 0, "qfq": 1, "hfq": 2}.get(adjust, 1)
+        payload = self.fetcher(
+            self.KLINE_URL,
+            {
+                "secid": self.secid(symbol),
+                "fields1": "f1,f2,f3,f4,f5,f6",
+                "fields2": "f51,f52,f53,f54,f55,f56",
+                "klt": "101",
+                "fqt": str(fqt),
+                "beg": (start_date or "20200101").replace("-", ""),
+                "end": (end_date or "20991231").replace("-", ""),
+            },
+        )
+        if not isinstance(payload, Mapping):
+            raise ProviderError("unexpected Eastmoney response")
+        data = payload.get("data")
+        if not isinstance(data, Mapping) or not isinstance(data.get("klines"), list):
+            raise ProviderError(f"no klines for {symbol}")
+        bars: list[dict[str, Any]] = []
+        for raw in data["klines"]:
+            parts = str(raw).split(",")
+            if len(parts) < 6:
+                continue
+            try:
+                bars.append(
+                    {
+                        "date": parts[0],
+                        "open": float(parts[1]),
+                        "close": float(parts[2]),
+                        "high": float(parts[3]),
+                        "low": float(parts[4]),
+                        "volume": float(parts[5]),
+                    }
+                )
+            except (TypeError, ValueError):
+                continue
+        if not bars:
+            raise ProviderError(f"no usable bars for {symbol}")
+        return bars
+
+
+PROVIDERS = {
+    "yahoo": YahooFinanceConnector,
+    "stooq": StooqConnector,
+    "akshare": AkShareConnector,
+    "eastmoney": EastmoneyConnector,
+}
 
 
 def get_price_provider(name: str) -> Any:

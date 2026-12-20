@@ -1,6 +1,6 @@
 import unittest
 
-from engine.providers import AkShareConnector, ProviderError, get_price_provider
+from engine.providers import AkShareConnector, EastmoneyConnector, ProviderError, get_price_provider
 from engine.providers.market import StooqConnector, YahooFinanceConnector
 
 
@@ -108,11 +108,43 @@ class AkShareTests(unittest.TestCase):
             connector.price_history("159659")
 
 
+def eastmoney_fetcher(url, params):
+    return {
+        "data": {
+            "code": "159659",
+            "klines": [
+                "2026-12-17,2.25,2.27,2.28,2.24,1000",
+                "2026-12-18,2.27,2.291,2.30,2.26,1200",
+            ],
+        }
+    }
+
+
+class EastmoneyTests(unittest.TestCase):
+    def test_parses_klines(self):
+        connector = EastmoneyConnector(fetcher=eastmoney_fetcher)
+        bars = connector.price_history("159659", "20230425", "20261218")
+        self.assertEqual(len(bars), 2)
+        self.assertEqual(bars[-1]["date"], "2026-12-18")
+        self.assertEqual(bars[-1]["close"], 2.291)
+        self.assertEqual(bars[-1]["volume"], 1200.0)
+
+    def test_secid(self):
+        self.assertEqual(EastmoneyConnector.secid("159659"), "0.159659")
+        self.assertEqual(EastmoneyConnector.secid("510300"), "1.510300")
+
+    def test_bad_payload(self):
+        connector = EastmoneyConnector(fetcher=lambda url, params: {"data": None})
+        with self.assertRaises(ProviderError):
+            connector.price_history("159659")
+
+
 class ProviderRegistryTests(unittest.TestCase):
     def test_known_provider(self):
         self.assertIsInstance(get_price_provider("yahoo"), YahooFinanceConnector)
         self.assertIsInstance(get_price_provider("stooq"), StooqConnector)
         self.assertIsInstance(get_price_provider("akshare"), AkShareConnector)
+        self.assertIsInstance(get_price_provider("eastmoney"), EastmoneyConnector)
 
     def test_unknown_provider(self):
         with self.assertRaises(ProviderError):

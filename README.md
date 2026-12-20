@@ -113,6 +113,7 @@ python -m engine fetch-tga --out tga.json
 python -m engine fetch-prices --provider yahoo --ticker SPY --ticker QQQ --out prices.json
 python -m engine fetch-prices --provider stooq --ticker spy.us --out prices.json
 python -m engine fetch-prices --provider akshare --ticker 159659 --start 20230425 --out prices.json
+python -m engine fetch-prices --provider eastmoney --ticker 159659 --start 20230425 --out prices.json
 
 # One command: FRED metrics + FRED history + prices
 python -m engine fetch-snapshot --fred-config config/fred.example.json \
@@ -127,8 +128,10 @@ HY credit spread, breakeven, VIX, DXY, USDCNY, M2 and oil, plus `history` series
 - `engine/providers/csv_json.py` — long-format metrics and OHLCV price CSVs.
 - `engine/providers/fred.py` — `latest` / `change` / `yoy` transforms.
 - `engine/providers/treasury.py` — Fiscal Data TGA balance.
-- `engine/providers/market.py` — Yahoo Finance and Stooq price history.
+- `engine/providers/market.py` — Yahoo Finance, Stooq and Eastmoney price history.
 - `engine/providers/akshare.py` — China ETF/A-share prices (`pip install -e ".[akshare]"`).
+- `engine/providers/http.py` — stdlib HTTP with a `curl` fallback for endpoints that
+  close Python's default TLS connection (e.g. Eastmoney).
 - `engine/providers/builder.py` — merges metrics and price history into a snapshot.
 
 Provider network calls are injectable (`fetcher=`), so the connectors are unit-tested

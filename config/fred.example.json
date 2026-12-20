@@ -2,26 +2,142 @@
   "dataset_id": "fred_snapshot",
   "market": "GLOBAL",
   "series": [
-    { "field": "data.macro.us_cpi_yoy", "id": "CPIAUCSL", "unit": "percent", "frequency": "monthly", "transform": "yoy" },
-    { "field": "data.macro.us_gdp_growth", "id": "GDPC1", "unit": "percent_yoy", "frequency": "quarterly", "transform": "yoy" },
-    { "field": "data.macro.us_unemployment", "id": "UNRATE", "unit": "percent", "frequency": "monthly", "transform": "latest" },
-    { "field": "data.macro.fed_funds_rate", "id": "DFF", "unit": "percent", "frequency": "daily", "transform": "latest" },
-    { "field": "data.bonds.us_2y_yield", "id": "DGS2", "unit": "percent", "frequency": "daily", "transform": "latest" },
-    { "field": "data.bonds.us_10y_yield", "id": "DGS10", "unit": "percent", "frequency": "daily", "transform": "latest" },
-    { "field": "data.bonds.us_30y_yield", "id": "DGS30", "unit": "percent", "frequency": "daily", "transform": "latest" },
-    { "field": "data.bonds.credit_spread", "id": "BAMLH0A0HYM2", "unit": "percent", "frequency": "daily", "transform": "latest" },
-    { "field": "data.bonds.breakeven_10y", "id": "T10YIE", "unit": "percent", "frequency": "daily", "transform": "latest" },
-    { "field": "data.bonds.vix", "id": "VIXCLS", "unit": "index", "frequency": "daily", "transform": "latest" },
-    { "field": "data.liquidity.dxy", "id": "DTWEXBGS", "unit": "index", "frequency": "daily", "transform": "latest" },
-    { "field": "data.liquidity.usdcny", "id": "DEXCHUS", "unit": "CNY_per_USD", "frequency": "daily", "transform": "latest" },
-    { "field": "data.liquidity.m2", "id": "M2SL", "unit": "USD_billions", "frequency": "monthly", "transform": "latest" },
-    { "field": "data.commodities.oil", "id": "DCOILWTICO", "unit": "USD", "frequency": "daily", "transform": "latest" }
+    {
+      "field": "data.macro.us_cpi_yoy",
+      "id": "CPIAUCSL",
+      "unit": "percent",
+      "frequency": "monthly",
+      "transform": "yoy"
+    },
+    {
+      "field": "data.macro.us_gdp_growth",
+      "id": "GDPC1",
+      "unit": "percent_yoy",
+      "frequency": "quarterly",
+      "transform": "yoy"
+    },
+    {
+      "field": "data.macro.us_unemployment",
+      "id": "UNRATE",
+      "unit": "percent",
+      "frequency": "monthly",
+      "transform": "latest"
+    },
+    {
+      "field": "data.macro.fed_funds_rate",
+      "id": "DFF",
+      "unit": "percent",
+      "frequency": "daily",
+      "transform": "latest"
+    },
+    {
+      "field": "data.bonds.us_2y_yield",
+      "id": "DGS2",
+      "unit": "percent",
+      "frequency": "daily",
+      "transform": "latest"
+    },
+    {
+      "field": "data.bonds.us_10y_yield",
+      "id": "DGS10",
+      "unit": "percent",
+      "frequency": "daily",
+      "transform": "latest"
+    },
+    {
+      "field": "data.bonds.us_30y_yield",
+      "id": "DGS30",
+      "unit": "percent",
+      "frequency": "daily",
+      "transform": "latest"
+    },
+    {
+      "field": "data.bonds.credit_spread",
+      "id": "BAMLH0A0HYM2",
+      "unit": "percent",
+      "frequency": "daily",
+      "transform": "latest"
+    },
+    {
+      "field": "data.bonds.breakeven_10y",
+      "id": "T10YIE",
+      "unit": "percent",
+      "frequency": "daily",
+      "transform": "latest"
+    },
+    {
+      "field": "data.bonds.vix",
+      "id": "VIXCLS",
+      "unit": "index",
+      "frequency": "daily",
+      "transform": "latest"
+    },
+    {
+      "field": "data.liquidity.dxy",
+      "id": "DTWEXBGS",
+      "unit": "index",
+      "frequency": "daily",
+      "transform": "latest"
+    },
+    {
+      "field": "data.liquidity.usdcny",
+      "id": "DEXCHUS",
+      "unit": "CNY_per_USD",
+      "frequency": "daily",
+      "transform": "latest"
+    },
+    {
+      "field": "data.liquidity.m2",
+      "id": "M2SL",
+      "unit": "USD_billions",
+      "frequency": "monthly",
+      "transform": "latest"
+    },
+    {
+      "field": "data.commodities.oil",
+      "id": "DCOILWTICO",
+      "unit": "USD",
+      "frequency": "daily",
+      "transform": "latest"
+    },
+    {
+      "field": "data.liquidity.fed_balance_sheet",
+      "id": "WALCL",
+      "unit": "USD_millions",
+      "frequency": "weekly",
+      "transform": "latest"
+    }
   ],
   "history": [
-    { "section": "liquidity", "key": "fed_balance_sheet", "id": "WALCL", "limit": 60 },
-    { "section": "liquidity", "key": "reverse_repo", "id": "RRPONTSYD", "limit": 60 },
-    { "section": "liquidity", "key": "treasury_general_account", "id": "WTREGEN", "limit": 60 },
-    { "section": "liquidity", "key": "dxy", "id": "DTWEXBGS", "limit": 60 },
-    { "section": "bonds", "key": "us_10y_yield", "id": "DGS10", "limit": 60 }
+    {
+      "section": "liquidity",
+      "key": "fed_balance_sheet",
+      "id": "WALCL",
+      "limit": 60
+    },
+    {
+      "section": "liquidity",
+      "key": "reverse_repo",
+      "id": "RRPONTSYD",
+      "limit": 60
+    },
+    {
+      "section": "liquidity",
+      "key": "treasury_general_account",
+      "id": "WTREGEN",
+      "limit": 60
+    },
+    {
+      "section": "liquidity",
+      "key": "dxy",
+      "id": "DTWEXBGS",
+      "limit": 60
+    },
+    {
+      "section": "bonds",
+      "key": "us_10y_yield",
+      "id": "DGS10",
+      "limit": 60
+    }
   ]
 }
