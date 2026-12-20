@@ -26,8 +26,19 @@ python data/samples/generate_sample.py   # regenerate deterministic fixtures
 - `engine/backtesting/` — metrics and long-only `ma_crossover` / `rsi_reversion` simulations.
 - `engine/agents/` — rule-based macro, liquidity, bond, equity, technical, risk, auditor.
 - `engine/scoring/decision.py` — gates, weights, conflicts, scenarios, final decision.
+- `engine/ledger/` — append-only recommendation ledger + outcome evaluation.
 - `engine/orchestration/pipeline.py` — runs all agents then the decision engine; renders a report.
-- `engine/cli.py` — `validate`, `analyze`, `demo`, `version`.
+- `engine/cli.py` — `validate`, `analyze`, `demo`, `ledger`, `version`.
+
+## Ledger
+
+```bash
+python -m engine ledger record <snapshot> [--portfolio ...] [--trade ...]
+python -m engine ledger evaluate --snapshot <snapshot> --ledger data/ledger
+python -m engine ledger performance --ledger data/ledger
+```
+
+Recommendations are immutable; outcomes go in a separate append-only file.
 
 ## Rules when extending
 

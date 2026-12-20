@@ -53,6 +53,7 @@ The deterministic Python engine (stdlib only) implements the agents' math and ga
 - `engine/indicators/`, `engine/portfolio/`, `engine/backtesting/` — indicators, risk math, metrics.
 - `engine/agents/` — rule-based macro, liquidity, bond, equity, technical, risk, auditor.
 - `engine/scoring/decision.py` — decision hierarchy, weights, conflicts, scenarios.
+- `engine/ledger/` — append-only recommendation ledger + outcome evaluation.
 - `engine/orchestration/pipeline.py` + `engine/cli.py` — end-to-end run.
 
 Commands:
@@ -61,6 +62,9 @@ Commands:
 python -m engine demo
 python -m engine validate data/samples/market_snapshot_sample.json
 python -m engine analyze <snapshot> --portfolio <portfolio> --trade <trade> --out reports/report.md
+python -m engine ledger record <snapshot> --portfolio <portfolio> [--trade <trade>]
+python -m engine ledger evaluate --snapshot <snapshot> --ledger data/ledger
+python -m engine ledger performance --ledger data/ledger
 python -m unittest discover -s tests -v
 ```
 
@@ -75,6 +79,7 @@ This system is decision-support only. It must never execute transactions. Every 
 - `.opencode/agent/` — agent prompts (this repo's source of truth for behaviour).
 - `.opencode/skill/ftea-engine/` — engine usage skill.
 - `engine/`, `tests/`, `config/` — deterministic implementation.
+- `data/ledger/` — append-only recommendation/outcome JSONL (gitignored).
 - `schemas/` — JSON data contracts.
 - `workflows/` — orchestration documentation.
 - `reports/` — generated research reports (gitignored output).

@@ -27,6 +27,7 @@ packages = [
   "engine.scoring",
   "engine.reporting",
   "engine.orchestration",
+  "engine.ledger",
 ]
 
 [tool.ruff]

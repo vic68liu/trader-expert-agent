@@ -7,8 +7,15 @@ import json
 import sys
 from pathlib import Path
 
+from .agents._helpers import closes, equity_entries
 from .config import load_config
-from .orchestration.pipeline import run_analysis, run_from_files
+from .ledger import (
+    RecommendationLedger,
+    build_recommendations,
+    evaluate_recommendations,
+    performance_summary,
+)
+from .orchestration.pipeline import run_from_files
 from .validation import validate_snapshot
 
 SAMPLE_DIR = Path("data") / "samples"
@@ -67,6 +74,70 @@ def cmd_demo(args: argparse.Namespace) -> int:
     return 0
 
 
+def _prices_from_snapshot(snapshot: dict) -> dict[str, float]:
+    prices: dict[str, float] = {}
+    for entry in equity_entries(snapshot):
+        ticker = entry.get("ticker")
+        if not isinstance(ticker, str):
+            continue
+        price = entry.get("price")
+        if isinstance(price, dict):
+            price = price.get("value")
+        if isinstance(price, (int, float)) and not isinstance(price, bool):
+            prices[ticker] = float(price)
+            continue
+        series = closes(snapshot, ticker)
+        if series:
+            prices[ticker] = series[-1]
+    return prices
+
+
+def cmd_ledger_record(args: argparse.Namespace) -> int:
+    snapshot = _read_json(args.snapshot)
+    result = run_from_files(args.snapshot, args.portfolio, args.trade, args.config)
+    recommendations = build_recommendations(result["decision"], snapshot, args.benchmark)
+    ledger = RecommendationLedger(args.ledger)
+    ids = ledger.record_many(recommendations)
+    print(f"decision: {result['decision']['decision']}")
+    for rec_id, recommendation in zip(ids, recommendations):
+        print(f"recorded {rec_id} {recommendation['ticker']} {recommendation['direction']} actionable={recommendation['actionable']}")
+    return 0
+
+
+def cmd_ledger_evaluate(args: argparse.Namespace) -> int:
+    if args.prices:
+        prices = _read_json(args.prices)
+    elif args.snapshot:
+        prices = _prices_from_snapshot(_read_json(args.snapshot))
+    else:
+        print("provide --prices or --snapshot", file=sys.stderr)
+        return 2
+    prices = {str(key): float(value) for key, value in prices.items() if isinstance(value, (int, float))}
+    ledger = RecommendationLedger(args.ledger)
+    outcomes = evaluate_recommendations(ledger, prices, args.benchmark_price, args.timestamp)
+    print(json.dumps(outcomes, indent=2))
+    print(json.dumps(performance_summary(ledger), indent=2))
+    return 0
+
+
+def cmd_ledger_performance(args: argparse.Namespace) -> int:
+    ledger = RecommendationLedger(args.ledger)
+    print(json.dumps(performance_summary(ledger), indent=2))
+    return 0
+
+
+def cmd_ledger_list(args: argparse.Namespace) -> int:
+    ledger = RecommendationLedger(args.ledger)
+    for item in ledger.merged():
+        outcome = item.get("outcome") or {}
+        print(
+            f"{item.get('rec_id')} {item.get('ticker')} {item.get('direction')} "
+            f"entry={item.get('entry_reference_price')} status={item.get('status')} "
+            f"return_pct={outcome.get('return_pct')}"
+        )
+    return 0
+
+
 def cmd_version(args: argparse.Namespace) -> int:
     from . import __version__
 
@@ -97,6 +168,35 @@ def build_parser() -> argparse.ArgumentParser:
     demo.add_argument("--config")
     demo.add_argument("--out")
     demo.set_defaults(func=cmd_demo)
+
+    ledger = subparsers.add_parser("ledger", help="manage the recommendation ledger")
+    ledger_sub = ledger.add_subparsers(dest="ledger_command", required=True)
+    ledger_default = str(Path("data") / "ledger")
+
+    record = ledger_sub.add_parser("record", help="run an analysis and record its recommendations")
+    record.add_argument("snapshot")
+    record.add_argument("--portfolio")
+    record.add_argument("--trade")
+    record.add_argument("--config")
+    record.add_argument("--benchmark", default="SPY")
+    record.add_argument("--ledger", default=ledger_default)
+    record.set_defaults(func=cmd_ledger_record)
+
+    evaluate = ledger_sub.add_parser("evaluate", help="mark open recommendations to market")
+    evaluate.add_argument("--prices", help="JSON mapping {ticker: price}")
+    evaluate.add_argument("--snapshot", help="snapshot whose prices close the open recommendations")
+    evaluate.add_argument("--benchmark-price", type=float)
+    evaluate.add_argument("--timestamp")
+    evaluate.add_argument("--ledger", default=ledger_default)
+    evaluate.set_defaults(func=cmd_ledger_evaluate)
+
+    ledger_perf = ledger_sub.add_parser("performance", help="summarize recommendation performance")
+    ledger_perf.add_argument("--ledger", default=ledger_default)
+    ledger_perf.set_defaults(func=cmd_ledger_performance)
+
+    ledger_list = ledger_sub.add_parser("list", help="list recommendation records")
+    ledger_list.add_argument("--ledger", default=ledger_default)
+    ledger_list.set_defaults(func=cmd_ledger_list)
 
     version = subparsers.add_parser("version", help="print the engine version")
     version.set_defaults(func=cmd_version)

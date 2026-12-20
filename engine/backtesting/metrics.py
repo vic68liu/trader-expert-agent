@@ -88,8 +88,6 @@ def trade_stats(trades: Sequence[float]) -> dict[str, float | int | None]:
     profit_factor = None
     if gross_loss > 0:
         profit_factor = gross_profit / gross_loss
-    elif gross_profit > 0:
-        profit_factor = float("inf")
     return {
         "trades": len(clean),
         "win_rate": len(wins) / len(clean),

@@ -65,6 +65,32 @@ python -m unittest discover -s tests -v
 
 `demo` regenerates `reports/demo_report.md` from the bundled sample.
 
+### Recommendation ledger
+
+Recommendations are written **before** the market moves and are never rewritten;
+outcomes are appended to a separate file. Performance can then be evaluated
+without hindsight bias.
+
+```bash
+# record the recommendations from an analysis (append-only JSONL)
+python -m engine ledger record data/samples/market_snapshot_sample.json \
+    --portfolio data/samples/portfolio_sample.json \
+    --trade data/samples/proposed_trade_sample.json \
+    --ledger data/ledger
+
+# mark open recommendations to market using a snapshot or a {ticker: price} JSON
+python -m engine ledger evaluate --snapshot data/samples/market_snapshot_sample.json --ledger data/ledger
+python -m engine ledger evaluate --prices prices.json --ledger data/ledger
+
+# inspect and score
+python -m engine ledger list --ledger data/ledger
+python -m engine ledger performance --ledger data/ledger
+```
+
+`performance` reports win rate, profit factor, average/total return, max drawdown,
+Sharpe, Sortino and benchmark-relative return. Trade-level Sharpe/Sortino are
+explicitly marked approximate.
+
 ### Engine layout
 
 | Path | Purpose |
@@ -78,7 +104,8 @@ python -m unittest discover -s tests -v
 | `engine/scoring/` | Decision hierarchy, weights, conflicts, scenarios |
 | `engine/orchestration/` | End-to-end pipeline |
 | `engine/reporting/` | Markdown research report |
-| `engine/cli.py` | `validate`, `analyze`, `demo`, `version` |
+| `engine/ledger/` | Append-only recommendation ledger + outcome evaluation |
+| `engine/cli.py` | `validate`, `analyze`, `demo`, `ledger`, `version` |
 | `config/` | Scoring weights/thresholds and risk/data limits |
 | `data/samples/` | Deterministic fixtures + `generate_sample.py` |
 | `tests/` | 40+ unit and integration tests |
