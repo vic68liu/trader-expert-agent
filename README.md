@@ -116,6 +116,19 @@ python -m engine fetch-tga --out tga.json
 Provider network calls are injectable (`fetcher=`), so the connectors are unit-tested
 without network access.
 
+### Agent evaluation
+
+```bash
+python -m engine evaluate
+python -m engine evaluate --scenario bad_signal_detected --json
+```
+
+Scenarios mirror the guideline's acceptance tests: valid data, missing macro, stale
+data, preserved conflicts, deteriorating liquidity vetoing a technical trend, an
+incorrect trading signal, a market shock, insufficient evidence, a risk veto, no
+hindsight in the ledger, and reproducibility. The command exits non-zero if any
+scenario fails.
+
 ### Engine layout
 
 | Path | Purpose |
@@ -131,7 +144,8 @@ without network access.
 | `engine/reporting/` | Markdown research report |
 | `engine/ledger/` | Append-only recommendation ledger + outcome evaluation |
 | `engine/providers/` | CSV/JSON importer, FRED, US Treasury TGA, optional AkShare |
-| `engine/cli.py` | `validate`, `analyze`, `demo`, `ledger`, `import`, `fetch-fred`, `fetch-tga`, `version` |
+| `engine/evaluation/` | Acceptance-scenario harness (correctness, gates, reproducibility) |
+| `engine/cli.py` | `validate`, `analyze`, `demo`, `ledger`, `import`, `fetch-fred`, `fetch-tga`, `evaluate`, `version` |
 | `config/` | Scoring weights/thresholds and risk/data limits |
 | `data/samples/` | Deterministic fixtures + `generate_sample.py` |
 | `tests/` | 40+ unit and integration tests |

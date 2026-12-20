@@ -9,6 +9,7 @@ from pathlib import Path
 
 from .agents._helpers import closes, equity_entries
 from .config import load_config
+from .evaluation import run_evaluation
 from .ledger import (
     RecommendationLedger,
     build_recommendations,
@@ -223,6 +224,18 @@ def cmd_fetch_tga(args: argparse.Namespace) -> int:
     return 0
 
 
+def cmd_evaluate(args: argparse.Namespace) -> int:
+    summary = run_evaluation(args.scenario or None)
+    if args.json:
+        print(json.dumps(summary, indent=2))
+    else:
+        for result in summary["results"]:
+            status = "PASS" if result["passed"] else "FAIL"
+            print(f"[{status}] {result['scenario']}: {result['detail']}")
+        print(f"\n{summary['passed']}/{summary['total']} scenarios passed")
+    return 0 if summary["failed"] == 0 else 1
+
+
 def cmd_version(args: argparse.Namespace) -> int:
     from . import __version__
 
@@ -304,6 +317,11 @@ def build_parser() -> argparse.ArgumentParser:
     tga.add_argument("--timestamp")
     tga.add_argument("--dataset-id")
     tga.set_defaults(func=cmd_fetch_tga)
+
+    evaluate = subparsers.add_parser("evaluate", help="run the agent evaluation acceptance scenarios")
+    evaluate.add_argument("--scenario", action="append", help="run only these scenarios (repeatable)")
+    evaluate.add_argument("--json", action="store_true")
+    evaluate.set_defaults(func=cmd_evaluate)
 
     version = subparsers.add_parser("version", help="print the engine version")
     version.set_defaults(func=cmd_version)
