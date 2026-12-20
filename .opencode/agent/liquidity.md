@@ -87,5 +87,6 @@ Your output is an independent liquidity assessment for the Investment Decision E
 - **FR-010** — FRED history for `WALCL`, `RRPONTSYD`, `WTREGEN`, `DTWEXBGS`; never infer flows from one series.
 - **FR-018** — no fabricated flows; state limitations when history is absent.
 - **FR-022** — expose each component (Fed/TGA/RRP/USD/M2) with its interpretation; missing M2 lowers confidence; never hide contradictions in a composite.
+- **FR-031** — each component must show current/previous/change/date/source/contribution/calculation status; only traceable components enter the composite; distinguish missing raw vs history vs calculation.
 
 Requirements and change rules: `docs/requirements.md`, `docs/traceability.md`.

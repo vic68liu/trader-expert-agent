@@ -1,0 +1,35 @@
+{
+  "159659": {
+    "source": "local instrument master (verify against exchange/provider)",
+    "official_name": "招商纳斯达克100ETF(QDII)",
+    "exchange": "SZSE",
+    "instrument_type": "etf",
+    "currency": "CNY",
+    "underlying_index": "NASDAQ-100 Index",
+    "aum": null,
+    "expense_ratio": null,
+    "tracking_error": null
+  },
+  "510300": {
+    "source": "local instrument master (verify against exchange/provider)",
+    "official_name": "华泰柏瑞沪深300ETF",
+    "exchange": "SSE",
+    "instrument_type": "etf",
+    "currency": "CNY",
+    "underlying_index": "CSI 300 Index",
+    "aum": null,
+    "expense_ratio": null,
+    "tracking_error": null
+  },
+  "510050": {
+    "source": "local instrument master (verify against exchange/provider)",
+    "official_name": "华夏上证50ETF",
+    "exchange": "SSE",
+    "instrument_type": "etf",
+    "currency": "CNY",
+    "underlying_index": "SSE 50 Index",
+    "aum": null,
+    "expense_ratio": null,
+    "tracking_error": null
+  }
+}

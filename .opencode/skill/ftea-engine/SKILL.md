@@ -15,6 +15,7 @@ python -m engine validate data/samples/market_snapshot_sample.json
 python -m engine analyze <snapshot.json> --portfolio <portfolio.json> --trade <trade.json> --out reports/report.md --json reports/result.json
 python -m unittest discover -s tests -v
 python -m engine evaluate                # acceptance scenarios; exits non-zero on failure
+python -m engine aqa --result reports/demo_result.json   # deterministic QA; non-zero on failure
 python -m engine dashboard --result reports/demo_result.json --out reports/dashboard.html
 python -m engine narrate --result reports/demo_result.json --prompt-only
 python -m engine etf 510300 --name "沪深300ETF" --price-provider sina --out reports/510300_full.html
@@ -41,6 +42,7 @@ python data/samples/generate_sample.py   # regenerate deterministic fixtures
 - `engine/ledger/` — append-only recommendation ledger + outcome evaluation.
 - `engine/providers/` — CSV/JSON import, FRED, Treasury TGA, optional AkShare.
 - `engine/evaluation/` — acceptance-scenario harness (correctness, gates, reproducibility).
+- `engine/aqa/` — deterministic quality assurance (gate/score/risk/report consistency).
 - `engine/narrative/` — guardrailed narrative (deterministic or external LLM).
 - `engine/reporting/dashboard.py` — static HTML dashboard.
 - `engine/reporting/full.py` — one self-contained HTML with every run output.

@@ -81,20 +81,52 @@ def analyze(snapshot: Mapping[str, Any]) -> dict[str, Any]:
         }
     )
 
-    def _component(change: float | None, positive: str, negative: str) -> dict[str, Any]:
+    def _detail(
+        indicator: str,
+        history: list[float],
+        spot,
+        weight: float,
+        denominator: float,
+        positive: str,
+        negative: str,
+    ) -> dict[str, Any]:
+        current = history[-1] if history else spot.number()
+        previous = history[-1 - LOOKBACK] if len(history) > LOOKBACK else None
+        change_abs = None if current is None or previous is None else round(current - previous, 6)
+        change_pct = None if change_abs is None or previous in (None, 0) else round(change_abs / previous * 100.0, 2)
+        status = "OK"
+        if current is None:
+            status = "MISSING_RAW"
+        elif previous is None:
+            status = "MISSING_HISTORY"
+        source = spot.source or ("FRED history" if history else None)
+        if source is None:
+            status = "MISSING_SOURCE"
+        contribution = None if change_pct is None else round(weight * _clamp(change_pct / denominator), 4)
         return {
-            "change_pct": None if change is None else round(change, 2),
-            "assessment": "unknown" if change is None else (positive if change > 0 else negative),
+            "indicator": indicator,
+            "current_value": current,
+            "previous_value": previous,
+            "change_absolute": change_abs,
+            "change_pct": change_pct,
+            "observation_date": spot.observation_date,
+            "source": source,
+            "contribution_to_score": contribution,
+            "calculation_status": status,
+            "assessment": "unknown" if change_pct is None else (positive if change_pct > 0 else negative),
         }
 
     component_assessment = {
-        "central_bank": _component(fed_change, "expanding (supportive)", "contracting (tightening)"),
-        "usd": _component(dxy_change, "tightening (risk-negative)", "easing (risk-positive)"),
-        "reverse_repo": _component(rrp_change, "draining reserves (tightening)", "releasing cash (supportive)"),
-        "treasury_general_account": _component(tga_change, "draining reserves (tightening)", "adding reserves (supportive)"),
-        "m2": _component(m2_change, "expanding (supportive)", "contracting (tightening)"),
+        "central_bank": _detail("fed_balance_sheet", fed_hist, fed_bs, 0.35, 5.0, "expanding (supportive)", "contracting (tightening)"),
+        "usd": _detail("dxy", dxy_hist, dxy, -0.25, 3.0, "tightening (risk-negative)", "easing (risk-positive)"),
+        "reverse_repo": _detail("reverse_repo", rrp_hist, rrp, -0.15, 10.0, "draining reserves (tightening)", "releasing cash (supportive)"),
+        "treasury_general_account": _detail("treasury_general_account", tga_hist, tga, -0.15, 10.0, "draining reserves (tightening)", "adding reserves (supportive)"),
+        "m2": _detail("m2", m2_hist, m2, 0.10, 2.0, "expanding (supportive)", "contracting (tightening)"),
     }
-    missing_components = [name for name, item in component_assessment.items() if item["assessment"] == "unknown"]
+    missing_components = [name for name, item in component_assessment.items() if item["calculation_status"] != "OK"]
+    component_issues = {
+        name: item["calculation_status"] for name, item in component_assessment.items() if item["calculation_status"] != "OK"
+    }
 
     has_flows = any(value is not None for value in components.values())
     path_completeness = completeness(
@@ -189,6 +221,7 @@ def analyze(snapshot: Mapping[str, Any]) -> dict[str, Any]:
             "components": components,
             "component_assessment": component_assessment,
             "missing_components": missing_components,
+            "component_issues": component_issues,
         }
     )
     return report.to_dict()

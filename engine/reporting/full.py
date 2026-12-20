@@ -23,8 +23,10 @@ GATE_CLASS = {
     "PARTIAL": "partial",
     "FAIL": "fail",
     "OPEN": "pass",
+    "PASS": "pass",
     "RESTRICTED": "partial",
     "VETO": "fail",
+    "BLOCKED": "fail",
     "INSUFFICIENT_DATA": "insufficient",
     "REJECTED": "fail",
     "APPROVED": "pass",
@@ -484,7 +486,7 @@ def build_full_report(
 
 <nav class="toc"><div class="wrap">
   <a href="#summary">Summary</a><a href="#decision">Decision</a><a href="#data">Snapshot data</a>
-  <a href="#risk">Risk &amp; audit</a><a href="#agents">Agent reports</a><a href="#ledger">Ledger</a><a href="#appendix">Appendix</a>
+  <a href="#risk">Risk &amp; audit</a><a href="#agents">Agent reports</a><a href="#ledger">Ledger</a><a href="#aqa">Quality assurance</a><a href="#appendix">Appendix</a>
 </div></nav>
 
 <main class="wrap">
@@ -527,6 +529,11 @@ def build_full_report(
   <section class="panel" id="ledger">
     <h2>Ledger</h2>
     {_ledger_section(ledger)}
+  </section>
+
+  <section class="panel" id="aqa">
+    <h2>Agent quality assurance {_badge((result.get('aqa') or {}).get('status'))}</h2>
+    {_table(['Check', 'Status', 'Detail'], [[item.get('check'), item.get('status'), item.get('detail')] for item in (result.get('aqa') or {}).get('checks', []) if isinstance(item, Mapping)])}
   </section>
 
   <section class="panel" id="appendix">

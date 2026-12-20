@@ -24,7 +24,7 @@
     "data_gate": { "type": "string", "enum": ["PASS", "PARTIAL", "FAIL"] },
     "risk_gate": {
       "type": "string",
-      "enum": ["OPEN", "RESTRICTED", "VETO", "INSUFFICIENT_DATA"]
+      "enum": ["PASS", "RESTRICTED", "BLOCKED", "INSUFFICIENT_DATA"]
     },
     "decision": {
       "type": "string",

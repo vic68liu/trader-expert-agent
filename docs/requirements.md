@@ -48,6 +48,13 @@ IDs instead of renumbering.
 | FR-025 | Risk sizing is cap-aware and transparent: report risk-based and cap-based quantities, binding constraint, risk-budget utilization and whether capital is assumed. Missing portfolio ⇒ `INSUFFICIENT_DATA`. Risk approval is authorization, never a bullish signal. |
 | FR-026 | Technical conditions must be logically valid: no exit below an already-breached MA200, no pullback buy while the trend is bearish, and RSI oversold in a downtrend is not a buy. |
 | FR-027 | Conflicts use a structured protocol: evidence for both sides, horizon check, causal analysis, conditions for each side, unresolved uncertainty and decision impact. No repeated generic resolution. |
+| FR-028 | Risk arithmetic must be internally consistent and transparent (quantity, notional, risk amount, utilization, entry/stop/stop distance). Assumed capital ⇒ `INSUFFICIENT_DATA`; missing portfolio history ⇒ restricted approval, not full approval. |
+| FR-029 | Auditor performance failures (Sharpe ≤ 0, PF < 1, drawdown ≤ −25%) are `FAIL` regardless of trade count; <20 trades is statistical `INSUFFICIENT`; both are reported separately with statistical confidence. |
+| FR-030 | Instrument identity is resolved from an instrument master before equity analysis. Unverified identity ⇒ no fundamental/ETF score and no recommendation. |
+| FR-031 | Liquidity components expose current/previous/change/date/source/contribution/calculation status. A composite score may only use components with traceable observations; missing raw vs missing history vs missing calculation are distinct. |
+| FR-032 | Critical validation issues (e.g. implausible GDP, unverified instrument, missing portfolio, failed audit) are exposed as `critical_issues` and cannot be overridden by a high average data-quality score; output `critical_validation_status` and `decision_eligibility`. |
+| FR-033 | A deterministic Agent Quality Assurance (AQA) module verifies gate consistency, score arithmetic, risk arithmetic, report consistency and evidence/status integrity; `aqa` result is included and exposed via CLI. |
+| FR-034 | Gate states are unambiguous (`risk_gate`: PASS/RESTRICTED/BLOCKED/INSUFFICIENT_DATA); output raw and coverage-adjusted scores, dimension coverage, comparability status and separate confidence dimensions. |
 
 ## 5. Memory, evaluation and reporting
 
@@ -78,18 +85,22 @@ IDs instead of renumbering.
 - 110 tests pass; `evaluate` reports 11/11; schema validation passes.
 - Real 159659 snapshot: FRED + Eastmoney, 886 bars (2026-12-18), completeness 100% with a
   documented gold-index proxy; data gate PARTIAL due to release-lag staleness.
-- Expert-audit response (v2 decision engine): production call is now **WAIT** (score
-  −0.031, data **CONDITIONAL**, quality 0.938, risk OPEN, audit **CONDITIONAL_PASS /
-  RESEARCH_ONLY**). Equity is excluded for missing valuation/ETF profile, so no new
-  position is authorized. 3 structured conflicts are preserved.
-- Risk sizing is cap-aware (risk-based vs cap-based, utilization, binding constraint);
-  the illustrative ¥1M book is flagged as assumed when used.
-- Audit reference signal `ma_crossover(20,50)`: 7 trades, so performance is
-  INSUFFICIENT and the strategy is RESEARCH_ONLY (not PASS).
-- Technical exits no longer reference an already-breached MA200; bearish trends do not
-  offer pullback buys; RSI oversold in a downtrend is explicitly not a buy.
-- Macro confidence is capped at 0.70 when country coverage is incomplete and GDP 8.04%
-  is flagged as implausible pending series-definition checks.
+- v1.1 reliability release: production call 159659 is **WAIT** (score −0.191, data
+  CONDITIONAL, risk **RESTRICTED**, audit CONDITIONAL_PASS/RESEARCH_ONLY, eligibility
+  RESTRICTED). Critical issues: `MACRO_GDP_SERIES_IMPLAUSIBLE`,
+  `EQUITY_EVIDENCE_INSUFFICIENT`; 159659 has 3 structured conflicts.
+- Risk arithmetic is transparent (entry/stop/quantity/notional/risk/utilization);
+  assumed capital ⇒ `INSUFFICIENT_DATA` (510300 example is BLOCKED for this reason).
+- Audit separates performance FAIL from statistical INSUFFICIENT; 26-trade sample
+  reference passes performance but remains RESEARCH_ONLY without out-of-sample data.
+- Instrument identity comes from `config/instruments.json`; unverified identity means
+  no fundamental/ETF score.
+- Liquidity components expose current/previous/change/date/source/contribution/status;
+  M2 with no history is `MISSING_HISTORY`, not "missing raw".
+- Macro does not use implausible GDP in the regime score (regime provisional/unknown).
+- Deterministic AQA validates gates, score and risk arithmetic and report consistency;
+  both canonical runs return AQA PASS.
+- 129 tests pass; `evaluate` 11/11; schemas OK.
 - DB `data/ftea.db` holds runs for 2026-12-18, each with its stored HTML page.
 - Local web UI (`python -m engine serve`) lets a user enter an instrument number and
   returns the same stored full page; example onboarded: 510300.

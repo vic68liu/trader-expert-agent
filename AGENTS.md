@@ -66,6 +66,7 @@ The deterministic Python engine (stdlib only) implements the agents' math and ga
 - `engine/ledger/` — append-only recommendation ledger + outcome evaluation.
 - `engine/providers/` — CSV/JSON, FRED, Treasury TGA, Yahoo/Stooq, optional AkShare.
 - `engine/evaluation/` — acceptance-scenario harness for correctness and safety.
+- `engine/aqa/` — deterministic Agent Quality Assurance (gates, arithmetic, report consistency).
 - `engine/narrative/` — guardrailed narrative; external narrators cannot change the decision.
 - `engine/reporting/dashboard.py` — static HTML dashboard.
 - `engine/reporting/full.py` — single HTML with every run output.
@@ -89,6 +90,7 @@ python -m engine fetch-tga --out tga.json
 python -m engine fetch-prices --provider akshare --ticker 159659 --out prices.json
 python -m engine fetch-snapshot --fred-config config/fred.example.json --price-provider akshare --ticker 159659 --out snapshot.json
 python -m engine evaluate
+python -m engine aqa --result <result.json>
 python -m engine dashboard --result reports/demo_result.json --out reports/dashboard.html
 python -m engine narrate --result reports/demo_result.json --out reports/narrative.md
 python -m engine schedule <snapshot> --portfolio <portfolio> --iterations 1

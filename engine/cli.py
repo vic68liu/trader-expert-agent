@@ -17,6 +17,7 @@ from .ledger import (
     evaluate_recommendations,
     performance_summary,
 )
+from .aqa import run_aqa
 from .onboarding import run_etf
 from .narrative import (
     NarrativeGuardrailError,
@@ -580,6 +581,13 @@ def cmd_serve(args: argparse.Namespace) -> int:
     return 0
 
 
+def cmd_aqa(args: argparse.Namespace) -> int:
+    result = _read_json(args.result)
+    summary = run_aqa(result)
+    print(json.dumps(summary, indent=2))
+    return 0 if summary["status"] == "PASS" else 1
+
+
 def cmd_version(args: argparse.Namespace) -> int:
     from . import __version__
 
@@ -829,6 +837,10 @@ def build_parser() -> argparse.ArgumentParser:
     serve.add_argument("--capital", type=float, default=1_000_000.0)
     serve.add_argument("--no-trade", action="store_true")
     serve.set_defaults(func=cmd_serve)
+
+    aqa = subparsers.add_parser("aqa", help="run deterministic Agent Quality Assurance on a result")
+    aqa.add_argument("--result", required=True)
+    aqa.set_defaults(func=cmd_aqa)
 
     version = subparsers.add_parser("version", help="print the engine version")
     version.set_defaults(func=cmd_version)

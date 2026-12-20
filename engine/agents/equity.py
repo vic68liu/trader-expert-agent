@@ -90,24 +90,14 @@ def _outlook(valuation: str, quality: str, growth: str, rs: float | None) -> str
     return DIRECTION_NEUTRAL
 
 
-EVIDENCE_KEYS = (
-    "pe",
-    "forward_pe",
-    "revenue_growth",
-    "earnings_growth",
-    "roe",
-    "debt_equity",
-    "free_cash_flow_margin",
-    "expense_ratio",
-    "aum",
-    "tracking_error",
-    "holdings",
-    "index",
-)
+STOCK_EVIDENCE = ("pe", "forward_pe", "revenue_growth", "earnings_growth", "roe", "debt_equity", "free_cash_flow_margin")
+ETF_PROFILE = ("aum", "expense_ratio", "tracking_error")
 
 
-def _has_evidence(fund: Mapping[str, Any]) -> bool:
-    return any(fund.get(key) not in (None, "") for key in EVIDENCE_KEYS)
+def _has_evidence(fund: Mapping[str, Any], asset_type: str) -> bool:
+    if asset_type == "etf":
+        return bool(fund.get("underlying_index")) and any(fund.get(key) not in (None, "") for key in ETF_PROFILE)
+    return any(numeric(fund, key) is not None for key in STOCK_EVIDENCE)
 
 
 def analyze(snapshot: Mapping[str, Any]) -> dict[str, Any]:
@@ -141,7 +131,10 @@ def analyze(snapshot: Mapping[str, Any]) -> dict[str, Any]:
         if not ticker:
             continue
         fund = fundamentals(snapshot, ticker)
-        evidence_ok = _has_evidence(fund)
+        asset_type = str(entry.get("asset_type") or "unknown")
+        identity_status = str(entry.get("identity_status") or "UNVERIFIED")
+        identity_ok = identity_status == "VERIFIED"
+        evidence_ok = identity_ok and _has_evidence(fund, asset_type)
         pe = numeric(fund, "pe")
         valuation = _valuation(pe)
         quality = _quality(fund)
@@ -149,17 +142,18 @@ def analyze(snapshot: Mapping[str, Any]) -> dict[str, Any]:
         ticker_closes = closes(snapshot, ticker)
         rs = relative_strength(ticker_closes, benchmark_closes) if benchmark_closes and ticker_closes else None
         sector = str(entry.get("sector") or "unknown")
-        asset_type = str(entry.get("asset_type") or "unknown")
-        identity_ok = asset_type in {"stock", "etf", "index"}
 
         asset: dict[str, Any] = {
             "ticker": ticker,
             "asset_type": asset_type,
             "exchange": entry.get("exchange"),
             "name": entry.get("name"),
+            "official_name": entry.get("official_name"),
+            "underlying_index": entry.get("underlying_index"),
+            "identity_status": identity_status,
             "sector": sector,
             "instrument_identity_ok": identity_ok,
-            "fundamental_quality": quality,
+            "fundamental_quality": quality if evidence_ok else "unknown",
             "valuation": valuation,
             "growth": growth,
             "relative_strength": "unknown" if rs is None else ("positive" if rs > 0 else "negative"),
@@ -170,9 +164,9 @@ def analyze(snapshot: Mapping[str, Any]) -> dict[str, Any]:
             "score": None,
         }
         if not identity_ok:
-            asset["risks"].append("instrument identity is not established")
+            asset["risks"].append("instrument identity is not verified by the instrument master")
         if not evidence_ok:
-            asset["risks"].append("no valuation, growth or ETF profile (index/AUM/expense/tracking)")
+            asset["risks"].append("no valuation/growth (stock) or index+AUM/expense/tracking (ETF) evidence")
             assets.append(asset)
             continue
 

@@ -141,6 +141,7 @@ without network access.
 
 ```bash
 python -m engine evaluate
+python -m engine aqa --result reports/run.json
 python -m engine evaluate --scenario bad_signal_detected --json
 ```
 
@@ -209,6 +210,16 @@ Outputs: Markdown + JSON + full HTML in `reports/etf/`, a `RUN-…` row and stor
 in `data/ftea.db`, and a ledger record. `--no-trade` skips the default sizing plan;
 `--capital` sets the illustrative book size.
 
+### Quality assurance
+
+```bash
+python -m engine aqa --result reports/run.json
+```
+
+AQA deterministically validates gate consistency, score arithmetic, risk arithmetic
+(quantity/notional/risk/utilization), report consistency and evidence/status integrity.
+It never asks another LLM to judge correctness.
+
 ### Full report and database
 
 Every run can produce the **same self-contained HTML page**, and the page and all data
@@ -261,6 +272,7 @@ sample snapshot, the decision and every agent report against the JSON schemas).
 | `engine/ledger/` | Append-only recommendation ledger, outcome evaluation and backfill |
 | `engine/providers/` | CSV/JSON, FRED, Treasury TGA, Yahoo/Stooq, optional AkShare |
 | `engine/evaluation/` | Acceptance-scenario harness (correctness, gates, reproducibility) |
+| `engine/aqa/` | Deterministic Agent Quality Assurance (gates, arithmetic, report) |
 | `engine/narrative/` | Guardrailed narrative (deterministic or external LLM) |
 | `engine/reporting/dashboard.py` | Static HTML monitoring dashboard |
 | `engine/reporting/full.py` | One self-contained HTML with every run output |
@@ -268,7 +280,7 @@ sample snapshot, the decision and every agent report against the JSON schemas).
 | `engine/orchestration/scheduler.py` | Scheduled analysis cycles |
 | `engine/onboarding/` | One-command ETF onboarding (data → agents → HTML → DB → ledger) |
 | `engine/web.py` | Local web UI/API to enter an instrument number |
-| `engine/cli.py` | `validate`, `analyze`, `etf`, `serve`, `demo`, `ledger`, `import`, `fetch-*`, `evaluate`, `dashboard`, `full-report`, `db`, `narrate`, `schedule`, `version` |
+| `engine/cli.py` | `validate`, `analyze`, `etf`, `serve`, `demo`, `ledger`, `import`, `fetch-*`, `evaluate`, `aqa`, `dashboard`, `full-report`, `db`, `narrate`, `schedule`, `version` |
 | `config/` | Scoring weights/thresholds and risk/data limits |
 | `data/samples/` | Deterministic fixtures + `generate_sample.py` |
 | `scripts/validate_schemas.py` | Schema + pipeline validation for CI |

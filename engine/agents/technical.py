@@ -169,9 +169,17 @@ def _analyze_ticker(snapshot: Mapping[str, Any], ticker: str) -> dict[str, Any]:
         DIRECTION_NEGATIVE: -0.3,
     }.get(momentum, 0.0) + TREND_SCORE.get(weekly_trend, 0.0) * 0.1
 
+    entry = next((item for item in equity_entries(snapshot) if item.get("ticker") == ticker), {})
+    price_meta = entry.get("price") if isinstance(entry.get("price"), Mapping) else {}
+    price_source = price_meta.get("source") or "unknown"
+    price_date = price_meta.get("observation_date")
+
     return {
         "ticker": ticker,
         "price": price,
+        "price_source": price_source,
+        "price_observation_date": price_date,
+        "adjustment": "unknown",
         "trend": {"daily": daily_trend, "weekly": weekly_trend, "monthly": monthly_trend},
         "indicators": {
             "rsi14": None if rsi14 is None else round(rsi14, 2),
@@ -237,7 +245,17 @@ def analyze(snapshot: Mapping[str, Any]) -> dict[str, Any]:
     assets = [_analyze_ticker(snapshot, ticker) for ticker in tickers]
     primary = max(assets, key=lambda item: len(price_closes(snapshot, item["ticker"])))
     score = sum(item["score"] for item in assets) / len(assets)
-    report.confidence = round(0.5 + 0.4 * min(1.0, len(price_closes(snapshot, primary["ticker"])) / 200.0), 2)
+    bars = len(price_closes(snapshot, primary["ticker"]))
+    confidence = 0.5 + 0.4 * min(1.0, bars / 200.0)
+    if primary.get("price_source") in (None, "unknown"):
+        confidence = min(confidence, 0.75)
+        report.limitations.append("price source/adjustment metadata is missing; technical confidence capped")
+    report.confidence = round(confidence, 2)
+    report.extra["confidence_basis"] = [
+        f"{bars} bars",
+        f"price source {primary.get('price_source')}",
+        "adjustment metadata unavailable",
+    ]
     report.data_quality = "verified" if primary["limitations"] == [] else "partial"
 
     for item in assets:
@@ -262,6 +280,9 @@ def analyze(snapshot: Mapping[str, Any]) -> dict[str, Any]:
         {
             "ticker": primary["ticker"],
             "price": primary.get("price"),
+            "price_source": primary.get("price_source"),
+            "price_observation_date": primary.get("price_observation_date"),
+            "adjustment": primary.get("adjustment"),
             "trend": primary["trend"],
             "indicators": primary["indicators"],
             "momentum": primary["momentum"],

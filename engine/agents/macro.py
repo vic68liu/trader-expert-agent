@@ -93,7 +93,7 @@ def analyze(snapshot: Mapping[str, Any]) -> dict[str, Any]:
         )
     report.confidence = round(max(0.0, min(1.0, confidence)), 2)
 
-    regime = _growth_regime(gdp_value)
+    regime = "unknown" if gdp_check == "implausible" else _growth_regime(gdp_value)
     inflation = _inflation_regime(cpi_value)
     policy = _policy_stance(fed_value)
     real_rate = None if fed_value is None or cpi_value is None else fed_value - cpi_value
@@ -124,12 +124,13 @@ def analyze(snapshot: Mapping[str, Any]) -> dict[str, Any]:
         report.status = STATUS_INSUFFICIENT
         report.limitations.append("insufficient macro data for a reliable regime call")
 
-    outlook = {
+    us_outlook = {
         "expansion": "constructive",
         "slowdown": "cautious",
         "recession": "defensive",
         "unknown": "uncertain",
     }[regime]
+    outlook = us_outlook if coverage >= 1.0 else "uncertain"
 
     macro_score = {
         "expansion": 0.6,
@@ -143,6 +144,8 @@ def analyze(snapshot: Mapping[str, Any]) -> dict[str, Any]:
     report.findings.append(
         f"US growth regime: {regime}; inflation: {inflation}; policy: {policy}."
     )
+    if gdp_check == "implausible":
+        report.findings.append("GDP is flagged implausible and excluded from the regime score; regime is provisional.")
     if unemployment_value is not None:
         report.findings.append(f"US unemployment at {unemployment_value:.1f}%.")
     if real_rate is not None:
@@ -167,6 +170,9 @@ def analyze(snapshot: Mapping[str, Any]) -> dict[str, Any]:
     report.extra.update(
         {
             "economic_regime": regime,
+            "regime_provisional": gdp_check == "implausible",
+            "us_outlook": us_outlook,
+            "global_outlook": outlook,
             "country_coverage": round(coverage, 2),
             "gdp_check": gdp_check,
             "core_pce_yoy": None if core_pce.missing else core_pce.number(),
@@ -180,7 +186,6 @@ def analyze(snapshot: Mapping[str, Any]) -> dict[str, Any]:
                     "real_policy_rate_approx": True,
                 }
             },
-            "global_outlook": outlook,
             "market_implications": implications,
             "key_risks": list(report.risks),
             "macro_score": round(macro_score, 3),

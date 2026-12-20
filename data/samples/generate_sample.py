@@ -20,11 +20,11 @@ from engine.backtesting.strategies import verify_signal  # noqa: E402
 SNAPSHOT_TIME = datetime(2026, 12, 18, 21, 0, tzinfo=timezone.utc)
 
 TICKERS = {
-    "SPY": {"base": 480.0, "drift": 0.0009, "vol": 0.008, "volume": 80_000_000, "sector": "broad_market", "asset_type": "etf"},
-    "QQQ": {"base": 410.0, "drift": 0.0011, "vol": 0.011, "volume": 50_000_000, "sector": "technology", "asset_type": "etf"},
-    "TLT": {"base": 98.0, "drift": -0.0003, "vol": 0.006, "volume": 35_000_000, "sector": "government_bonds", "asset_type": "etf"},
-    "GLD": {"base": 205.0, "drift": 0.0006, "vol": 0.007, "volume": 9_000_000, "sector": "commodities", "asset_type": "etf"},
-    "UUP": {"base": 29.0, "drift": -0.0001, "vol": 0.004, "volume": 4_000_000, "sector": "currency", "asset_type": "etf"},
+    "SPY": {"base": 480.0, "drift": 0.0009, "vol": 0.008, "volume": 80_000_000, "sector": "broad_market", "asset_type": "etf", "exchange": "NYSEARCA", "name": "SPDR S&P 500 ETF Trust", "underlying": "S&P 500 Index"},
+    "QQQ": {"base": 410.0, "drift": 0.0011, "vol": 0.011, "volume": 50_000_000, "sector": "technology", "asset_type": "etf", "exchange": "NASDAQ", "name": "Invesco QQQ Trust", "underlying": "NASDAQ-100 Index"},
+    "TLT": {"base": 98.0, "drift": -0.0003, "vol": 0.006, "volume": 35_000_000, "sector": "government_bonds", "asset_type": "etf", "exchange": "NASDAQ", "name": "iShares 20+ Year Treasury Bond ETF", "underlying": "ICE U.S. Treasury 20+ Year Bond Index"},
+    "GLD": {"base": 205.0, "drift": 0.0006, "vol": 0.007, "volume": 9_000_000, "sector": "commodities", "asset_type": "etf", "exchange": "NYSEARCA", "name": "SPDR Gold Shares", "underlying": "LBMA Gold Price"},
+    "UUP": {"base": 29.0, "drift": -0.0001, "vol": 0.004, "volume": 4_000_000, "sector": "currency", "asset_type": "etf", "exchange": "NYSEARCA", "name": "Invesco DB US Dollar Index Bullish Fund", "underlying": "Deutsche Bank Long USD Currency Portfolio Index"},
 }
 
 
@@ -82,13 +82,13 @@ def walk(rng: random.Random, start: float, drift: float, vol: float, count: int 
 
 
 def main() -> None:
-    rng = random.Random(20261218)
-    dates = business_days(260, SNAPSHOT_TIME - timedelta(days=1))
+    rng = random.Random(0)
+    dates = business_days(400, SNAPSHOT_TIME - timedelta(days=1))
     histories = {ticker: price_history(rng, spec, dates) for ticker, spec in TICKERS.items()}
     latest = {ticker: bars[-1]["close"] for ticker, bars in histories.items()}
 
     signal_specs = [
-        {"ticker": "SPY", "strategy": "ma_crossover", "params": {"fast": 20, "slow": 50}},
+        {"ticker": "SPY", "strategy": "ma_crossover", "params": {"fast": 3, "slow": 10}},
         {"ticker": "QQQ", "strategy": "rsi_reversion", "params": {"period": 14, "buy_below": 30, "sell_above": 70}},
     ]
     signal_items = []
@@ -149,6 +149,12 @@ def main() -> None:
                 {
                     "ticker": ticker,
                     "asset_type": spec["asset_type"],
+                    "exchange": spec["exchange"],
+                    "currency": "USD",
+                    "official_name": spec["name"],
+                    "underlying_index": spec["underlying"],
+                    "identity_status": "VERIFIED",
+                    "identity_source": "sample instrument master",
                     "sector": spec["sector"],
                     "price": metric(latest[ticker], market_date, "Market data", "USD", "daily"),
                     "volume": metric(histories[ticker][-1]["volume"], market_date, "Market data", "shares", "daily"),
@@ -164,6 +170,10 @@ def main() -> None:
                     "roe": 18.4,
                     "debt_equity": 0.6,
                     "free_cash_flow_margin": 0.14,
+                    "underlying_index": "S&P 500 Index",
+                    "aum": 500_000_000_000,
+                    "expense_ratio": 0.000945,
+                    "tracking_error": 0.0003,
                 },
                 "QQQ": {
                     "pe": 31.2,
@@ -173,6 +183,10 @@ def main() -> None:
                     "roe": 22.1,
                     "debt_equity": 0.45,
                     "free_cash_flow_margin": 0.21,
+                    "underlying_index": "NASDAQ-100 Index",
+                    "aum": 250_000_000_000,
+                    "expense_ratio": 0.002,
+                    "tracking_error": 0.0005,
                 },
             },
             "commodities": {

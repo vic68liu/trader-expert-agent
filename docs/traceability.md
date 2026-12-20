@@ -31,6 +31,13 @@ Maps requirements (`docs/requirements.md`) to implementation, tests and artifact
 | FR-025 | `engine/agents/risk.py` | `tests/test_risk.py`, `tests/test_pipeline.py` |
 | FR-026 | `engine/agents/technical.py` | `tests/test_acceptance_logic.py` |
 | FR-027 | `engine/scoring/decision.py` | `tests/test_decision.py`, `tests/test_evaluation.py` |
+| FR-028 | `engine/agents/risk.py`, `engine/aqa/aqa.py` | `tests/test_aqa.py`, `tests/test_risk.py` |
+| FR-029 | `engine/agents/auditor.py` | `tests/test_auditor.py`, `tests/test_acceptance_logic.py` |
+| FR-030 | `engine/instruments.py`, `config/instruments.json`, `engine/agents/equity.py` | `tests/test_acceptance_logic.py`, `tests/test_onboarding.py` |
+| FR-031 | `engine/agents/liquidity.py` | `tests/test_acceptance_logic.py` |
+| FR-032 | `engine/scoring/decision.py`, `engine/validation.py` | `tests/test_acceptance_logic.py` |
+| FR-033 | `engine/aqa/aqa.py`, `engine/orchestration/pipeline.py` | `tests/test_aqa.py` |
+| FR-034 | `engine/scoring/decision.py`, `schemas/decision.schema.json` | `tests/test_decision.py` |
 | FR-019 | `AGENTS.md`, agent prompts | report footers/disclaimers |
 | NFR-001 | stdlib runtime; optional `akshare`/`dev` extras | `pyproject.toml` |
 | NFR-002 | deterministic engine + fixtures | `tests/`, `data/samples/generate_sample.py` |

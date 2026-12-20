@@ -90,5 +90,6 @@ Your output is an independent risk assessment for the Investment Decision Engine
 - **FR-005b** — if capital/positions are missing, return `INSUFFICIENT_DATA` rather than inventing a book.
 - **FR-018a** — the 159659 book is illustrative; flag assumed capital explicitly.
 - **FR-025** — size cap-aware and transparently: report risk-based vs cap-based quantity, binding constraint and risk-budget utilization. Missing portfolio ⇒ `INSUFFICIENT_DATA`; approval is authorization, not a bullish signal.
+- **FR-028** — risk arithmetic must reconcile (quantity, notional, risk amount, utilization, entry/stop). Assumed capital ⇒ `INSUFFICIENT_DATA`; missing portfolio history ⇒ restricted, not full approval.
 
 Requirements and change rules: `docs/requirements.md`, `docs/traceability.md`.

@@ -13,6 +13,7 @@ from pathlib import Path
 from typing import Any, Mapping, Sequence
 
 from ..backtesting.strategies import verify_signal
+from ..instruments import identify
 from ..config import EngineConfig
 from ..ledger import RecommendationLedger, build_recommendations
 from ..orchestration.pipeline import run_analysis
@@ -93,17 +94,30 @@ def build_etf_snapshot(
     snapshot = build_snapshot(base=base, price_history={ticker: list(bars)})
     data = snapshot.setdefault("data", {})
     last = bars[-1]
-    exchange = "SSE" if ticker[:1] in ("5", "6", "9") else "SZSE" if ticker[:1] in ("0", "1", "2", "3") else "unknown"
+    identity = identify(ticker)
+    display_name = name or identity.get("official_name") or ticker
     data["equities"] = [
         {
             "ticker": ticker,
-            "asset_type": "etf",
-            "exchange": exchange,
+            "asset_type": identity.get("instrument_type") or "etf",
+            "exchange": identity.get("exchange"),
+            "currency": identity.get("currency"),
             "sector": sector or "unknown",
-            "name": name or ticker,
+            "name": display_name,
+            "official_name": identity.get("official_name"),
+            "underlying_index": identity.get("underlying_index"),
+            "identity_status": identity.get("identity_status"),
+            "identity_source": identity.get("identity_source"),
             "price": make_metric(last.get("close"), last.get("date"), "market", "CNY", "daily"),
         }
     ]
+    fundamentals = data.setdefault("fundamentals", {})
+    fundamentals[ticker] = {
+        "underlying_index": identity.get("underlying_index"),
+        "aum": identity.get("aum"),
+        "expense_ratio": identity.get("expense_ratio"),
+        "tracking_error": identity.get("tracking_error"),
+    }
     data["price_history"] = {ticker: list(bars)}
     if benchmark and benchmark_bars:
         data["price_history"][benchmark] = list(benchmark_bars)

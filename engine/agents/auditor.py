@@ -141,19 +141,24 @@ def analyze(snapshot: Mapping[str, Any]) -> dict[str, Any]:
     drawdown = backtest.get("max_drawdown")
     if primary_strategy is None or trades is None:
         performance_audit = INSUFFICIENT
-    elif trades < MIN_TRADES:
-        performance_audit = INSUFFICIENT
     elif (sharpe is not None and sharpe <= MIN_SHARPE) or (
         profit_factor is not None and profit_factor < MIN_PROFIT_FACTOR
     ) or (drawdown is not None and drawdown <= MAX_DRAWDOWN):
         performance_audit = FAIL
+    elif trades < MIN_TRADES:
+        performance_audit = INSUFFICIENT
     else:
         performance_audit = PASS
     robustness = INSUFFICIENT
+    statistical_confidence = (
+        "LOW"
+        if performance_audit != PASS or robustness == INSUFFICIENT or trades is None or trades < MIN_TRADES
+        else "MEDIUM"
+    )
 
     if signal_audit == FAIL or performance_audit == FAIL:
         audit_result = FAIL
-        strategy_approval = "REJECT"
+        strategy_approval = "REJECT" if signal_audit == FAIL else "RESEARCH_ONLY"
         severity = "critical" if lookahead_flag else "high"
     elif signal_audit == INSUFFICIENT or performance_audit == INSUFFICIENT or robustness == INSUFFICIENT:
         audit_result = CONDITIONAL
@@ -219,8 +224,13 @@ def analyze(snapshot: Mapping[str, Any]) -> dict[str, Any]:
             "backtest": backtest,
             "bias_checks": bias_checks,
             "signal_audit": signal_audit,
+            "signal_reproducibility": signal_audit,
             "performance_audit": performance_audit,
+            "performance_status": performance_audit,
             "robustness": robustness,
+            "robustness_status": robustness,
+            "statistical_confidence": statistical_confidence,
+            "overall_status": audit_result,
             "strategy_approval": strategy_approval,
             "thresholds": {
                 "min_trades": MIN_TRADES,

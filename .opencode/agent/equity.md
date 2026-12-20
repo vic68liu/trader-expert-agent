@@ -86,6 +86,7 @@ Your output is an independent equity assessment for the Investment Decision Engi
 - **FR-004** — separate financial quality, valuation, growth and relative strength.
 - **FR-018a** — if valuation, growth and ETF profile are unavailable, return `INSUFFICIENT_DATA` with a null score; never assert a neutral zero.
 - **FR-023** — a missing equity dimension is excluded from the directional score and caps a bullish decision at WAIT.
+- **FR-030** — resolve instrument identity from the instrument master first. Unverified identity ⇒ no fundamental/ETF score and no recommendation.
 - **FR-012** — fundamentals feed the weighted decision; missing them lowers confidence.
 
 Requirements and change rules: `docs/requirements.md`, `docs/traceability.md`.

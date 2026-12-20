@@ -72,7 +72,7 @@ class OnboardingTests(unittest.TestCase):
                 db_path=root / "ftea.db",
                 ledger_dir=root / "ledger",
             )
-            self.assertIn(summary["decision"], {"BUY", "HOLD", "WAIT", "STRONG_BUY", "SELL", "STRONG_SELL"})
+            self.assertIn(summary["decision"], {"BUY", "HOLD", "WAIT", "REJECT", "INSUFFICIENT_DATA", "STRONG_BUY", "SELL", "STRONG_SELL"})
             self.assertTrue(Path(summary["html"]).exists())
             self.assertTrue(Path(summary["markdown"]).exists())
             self.assertTrue(Path(summary["json"]).exists())

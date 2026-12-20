@@ -5,6 +5,7 @@ from __future__ import annotations
 from typing import Any, Mapping
 
 from ..agents import auditor, bond, equity, liquidity, macro, risk, technical
+from ..aqa import run_aqa
 from ..config import EngineConfig, load_config
 from ..reporting.report import build_report, render_markdown
 from ..scoring.decision import run_decision
@@ -53,6 +54,7 @@ def run_analysis(
     report = build_report(result)
     result["report"] = report
     result["markdown"] = render_markdown(report, result)
+    result["aqa"] = run_aqa(result)
     return result
 
 

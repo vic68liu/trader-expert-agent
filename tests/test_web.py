@@ -72,7 +72,7 @@ class WebTests(unittest.TestCase):
                 )
                 with OPENER.open(request, timeout=30) as response:
                     summary = json.loads(response.read().decode("utf-8"))
-                self.assertIn(summary["decision"], {"BUY", "HOLD", "WAIT", "SELL", "STRONG_BUY", "STRONG_SELL"})
+                self.assertIn(summary["decision"], {"BUY", "HOLD", "WAIT", "SELL", "REJECT", "INSUFFICIENT_DATA", "STRONG_BUY", "STRONG_SELL"})
                 self.assertIsNotNone(summary["run_id"])
 
                 with OPENER.open(f"http://127.0.0.1:{port}/report/{summary['run_id']}", timeout=10) as response:

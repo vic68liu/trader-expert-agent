@@ -86,6 +86,7 @@ def build_report(result: Mapping[str, Any], report_type: str = "daily_global_mar
         "limitations": decision.get("limitations", []),
         "monitoring_requirements": reports.get("macro", {}).get("watch_indicators", []),
         "source_references": _source_references(reports),
+        "aqa": result.get("aqa", {}),
     }
 
 
@@ -276,6 +277,13 @@ def render_markdown(report: Mapping[str, Any], result: Mapping[str, Any] | None 
             url = reference.get("url")
             label = f"[{reference.get('source')}]({url})" if url else reference.get("source")
             lines.append(f"- {reference.get('field')}: {label}")
+    lines.append("")
+    lines.append("## 17. Agent Quality Assurance")
+    lines.append("")
+    aqa = report.get("aqa") or {}
+    lines.append(f"**Status:** {aqa.get('status', 'n/a')}")
+    for item in aqa.get("checks", []) or []:
+        lines.append(f"- {item.get('status')} — {item.get('check')}: {item.get('detail')}")
     lines.append("")
     lines.append("---")
     lines.append("This report is an investment research document, not an execution instruction.")

@@ -167,6 +167,7 @@ def analyze(
 
     concentration = "high" if any(weight > max_position * 0.8 for weight in weights.values()) else "low"
 
+    assumed = bool(portfolio.get("assumed"))
     sizing: dict[str, Any] = {
         "maximum_risk_per_trade": float(limits.get("risk_per_trade", 0.01)),
         "recommended_quantity": None,
@@ -205,8 +206,14 @@ def analyze(
                     "portfolio_pct": round(recommended_quantity * float(entry) / capital, 6),
                     "risk_amount": round(actual_risk, 2),
                     "actual_risk_pct": round(actual_risk / capital, 6),
+                    "risk_per_trade": risk_pct,
+                    "risk_budget": round(risk_budget, 2),
                     "risk_budget_utilization": None if risk_budget == 0 else round(actual_risk / risk_budget, 4),
                     "binding_constraint": binding,
+                    "entry": float(entry),
+                    "stop_loss": float(stop),
+                    "stop_distance": round(stop_distance, 6),
+                    "illustrative": assumed,
                 }
             )
             if binding == "position_cap" and recommended_quantity > 0:
@@ -225,9 +232,17 @@ def analyze(
     stress = stress_test(class_weights) if class_weights else []
     worst_stress = min((item["impact_pct"] for item in stress), default=None)
 
-    if hard_breaches:
+    if assumed:
+        decision = INSUFFICIENT
+        risk_score = 0.0
+        restrictions.append("portfolio capital is assumed, not confirmed by the user")
+    elif hard_breaches:
         decision = REJECTED
         risk_score = -1.0
+    elif drawdown is None and not portfolio_returns:
+        decision = RESTRICTED
+        risk_score = 0.1
+        restrictions.append("portfolio drawdown/VaR unavailable; approval is restricted")
     elif restrictions:
         decision = RESTRICTED
         risk_score = 0.1
@@ -235,7 +250,6 @@ def analyze(
         decision = APPROVED
         risk_score = 0.5
 
-    assumed = bool(portfolio.get("assumed"))
     if assumed:
         report.limitations.append("portfolio capital is an assumed default, not user-confirmed")
     if drawdown is None:
@@ -303,6 +317,12 @@ def analyze(
             "stress_test": stress,
             "position_sizing": sizing,
             "risk_decision": decision,
+            "risk_dimensions": {
+                "trade_risk": trade_risk,
+                "portfolio_risk": portfolio_risk,
+                "market_risk": market_risk,
+                "liquidity_risk": "unknown" if not portfolio_returns else "estimated from available history",
+            },
             "restrictions": restrictions,
             "warnings": warnings,
             "risk_score": round(risk_score, 3),

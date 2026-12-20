@@ -45,7 +45,7 @@ class DecisionTests(unittest.TestCase):
     def test_risk_veto_rejects(self):
         reports = base_reports(risk={"risk_decision": "REJECTED", "risk_score": -1.0})
         result = run_decision(reports, pass_validation(), EngineConfig())
-        self.assertEqual(result["risk_gate"], "VETO")
+        self.assertEqual(result["risk_gate"], "BLOCKED")
         self.assertEqual(result["decision"], REJECT)
 
     def test_audit_failure_blocks_signals(self):

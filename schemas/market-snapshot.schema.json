@@ -4,50 +4,110 @@
   "title": "Standardized Market Snapshot Input",
   "description": "Provider-neutral financial data contract passed to every agent. Missing values MUST be null, never zero.",
   "type": "object",
-  "required": ["dataset_id", "timestamp", "data"],
+  "required": [
+    "dataset_id",
+    "timestamp",
+    "data"
+  ],
   "properties": {
-    "dataset_id": { "type": "string" },
-    "timestamp": { "type": "string", "format": "date-time" },
-    "market": { "type": "string", "default": "GLOBAL" },
+    "dataset_id": {
+      "type": "string"
+    },
+    "timestamp": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "market": {
+      "type": "string",
+      "default": "GLOBAL"
+    },
     "data": {
       "type": "object",
-      "required": ["macro", "bonds", "liquidity", "equities", "commodities"],
+      "required": [
+        "macro",
+        "bonds",
+        "liquidity",
+        "equities",
+        "commodities"
+      ],
       "properties": {
         "macro": {
           "type": "object",
           "properties": {
-            "us_cpi_yoy": { "$ref": "#/$defs/metric" },
-            "us_gdp_growth": { "$ref": "#/$defs/metric" },
-            "us_unemployment": { "$ref": "#/$defs/metric" },
-            "fed_funds_rate": { "$ref": "#/$defs/metric" },
-            "ecb_rate": { "$ref": "#/$defs/metric" },
-            "boj_rate": { "$ref": "#/$defs/metric" }
+            "us_cpi_yoy": {
+              "$ref": "#/$defs/metric"
+            },
+            "us_gdp_growth": {
+              "$ref": "#/$defs/metric"
+            },
+            "us_unemployment": {
+              "$ref": "#/$defs/metric"
+            },
+            "fed_funds_rate": {
+              "$ref": "#/$defs/metric"
+            },
+            "ecb_rate": {
+              "$ref": "#/$defs/metric"
+            },
+            "boj_rate": {
+              "$ref": "#/$defs/metric"
+            }
           },
-          "additionalProperties": { "$ref": "#/$defs/metric" }
+          "additionalProperties": {
+            "$ref": "#/$defs/metric"
+          }
         },
         "bonds": {
           "type": "object",
           "properties": {
-            "us_2y_yield": { "$ref": "#/$defs/metric" },
-            "us_5y_yield": { "$ref": "#/$defs/metric" },
-            "us_10y_yield": { "$ref": "#/$defs/metric" },
-            "us_30y_yield": { "$ref": "#/$defs/metric" },
-            "us_10y_2y_spread": { "$ref": "#/$defs/metric" },
-            "credit_spread": { "$ref": "#/$defs/metric" },
-            "history": { "$ref": "#/$defs/seriesMap" }
+            "us_2y_yield": {
+              "$ref": "#/$defs/metric"
+            },
+            "us_5y_yield": {
+              "$ref": "#/$defs/metric"
+            },
+            "us_10y_yield": {
+              "$ref": "#/$defs/metric"
+            },
+            "us_30y_yield": {
+              "$ref": "#/$defs/metric"
+            },
+            "us_10y_2y_spread": {
+              "$ref": "#/$defs/metric"
+            },
+            "credit_spread": {
+              "$ref": "#/$defs/metric"
+            },
+            "history": {
+              "$ref": "#/$defs/seriesMap"
+            }
           },
           "additionalProperties": true
         },
         "liquidity": {
           "type": "object",
           "properties": {
-            "dxy": { "$ref": "#/$defs/metric" },
-            "fed_balance_sheet": { "$ref": "#/$defs/metric" },
-            "reverse_repo": { "$ref": "#/$defs/metric" },
-            "treasury_general_account": { "$ref": "#/$defs/metric" },
-            "bank_reserves": { "$ref": "#/$defs/metric" },
-            "m2": { "$ref": "#/$defs/metric" },
-            "history": { "$ref": "#/$defs/seriesMap" }
+            "dxy": {
+              "$ref": "#/$defs/metric"
+            },
+            "fed_balance_sheet": {
+              "$ref": "#/$defs/metric"
+            },
+            "reverse_repo": {
+              "$ref": "#/$defs/metric"
+            },
+            "treasury_general_account": {
+              "$ref": "#/$defs/metric"
+            },
+            "bank_reserves": {
+              "$ref": "#/$defs/metric"
+            },
+            "m2": {
+              "$ref": "#/$defs/metric"
+            },
+            "history": {
+              "$ref": "#/$defs/seriesMap"
+            }
           },
           "additionalProperties": true
         },
@@ -55,53 +115,139 @@
           "type": "array",
           "items": {
             "type": "object",
-            "required": ["ticker"],
+            "required": [
+              "ticker"
+            ],
             "properties": {
-              "ticker": { "type": "string" },
-              "asset_type": { "type": "string", "enum": ["stock", "etf", "index"] },
-              "sector": { "type": "string" },
-              "price": { "$ref": "#/$defs/metric" },
-              "volume": { "$ref": "#/$defs/metric" },
-              "rsi_14": { "$ref": "#/$defs/metric" },
-              "ma_50": { "$ref": "#/$defs/metric" },
-              "ma_200": { "$ref": "#/$defs/metric" }
+              "ticker": {
+                "type": "string"
+              },
+              "asset_type": {
+                "type": "string",
+                "enum": [
+                  "stock",
+                  "etf",
+                  "index"
+                ]
+              },
+              "sector": {
+                "type": "string"
+              },
+              "price": {
+                "$ref": "#/$defs/metric"
+              },
+              "volume": {
+                "$ref": "#/$defs/metric"
+              },
+              "rsi_14": {
+                "$ref": "#/$defs/metric"
+              },
+              "ma_50": {
+                "$ref": "#/$defs/metric"
+              },
+              "ma_200": {
+                "$ref": "#/$defs/metric"
+              },
+              "exchange": {
+                "type": "string"
+              },
+              "currency": {
+                "type": "string"
+              },
+              "name": {
+                "type": "string"
+              },
+              "official_name": {
+                "type": "string"
+              },
+              "underlying_index": {
+                "type": "string"
+              },
+              "identity_source": {
+                "type": "string"
+              },
+              "identity_status": {
+                "type": "string",
+                "enum": [
+                  "VERIFIED",
+                  "UNVERIFIED"
+                ]
+              }
             },
-            "additionalProperties": { "$ref": "#/$defs/metric" }
+            "additionalProperties": true
           }
         },
         "fundamentals": {
           "type": "object",
           "description": "Per-ticker fundamental metrics, either bare numbers or {value,...}.",
-          "additionalProperties": { "type": "object", "additionalProperties": true }
+          "additionalProperties": {
+            "type": "object",
+            "additionalProperties": true
+          }
         },
         "price_history": {
           "type": "object",
           "description": "Daily OHLCV bars per ticker, oldest to newest.",
           "additionalProperties": {
             "type": "array",
-            "items": { "$ref": "#/$defs/bar" }
+            "items": {
+              "$ref": "#/$defs/bar"
+            }
           }
         },
         "commodities": {
           "type": "object",
           "properties": {
-            "gold": { "$ref": "#/$defs/metric" },
-            "oil": { "$ref": "#/$defs/metric" }
+            "gold": {
+              "$ref": "#/$defs/metric"
+            },
+            "oil": {
+              "$ref": "#/$defs/metric"
+            }
           },
-          "additionalProperties": { "$ref": "#/$defs/metric" }
+          "additionalProperties": {
+            "$ref": "#/$defs/metric"
+          }
         },
         "signals": {
           "type": "array",
           "items": {
             "type": "object",
-            "required": ["ticker", "signal"],
+            "required": [
+              "ticker",
+              "signal"
+            ],
             "properties": {
-              "ticker": { "type": "string" },
-              "signal": { "type": "string", "enum": ["BUY", "SELL", "HOLD", "WAIT"] },
-              "strategy": { "type": "string", "enum": ["ma_crossover", "rsi_reversion"] },
-              "params": { "type": "object", "additionalProperties": true },
-              "generated_at": { "type": "string", "format": "date-time" },
-              "reference_price": { "$ref": "#/$defs/metric" }
+              "ticker": {
+                "type": "string"
+              },
+              "signal": {
+                "type": "string",
+                "enum": [
+                  "BUY",
+                  "SELL",
+                  "HOLD",
+                  "WAIT"
+                ]
+              },
+              "strategy": {
+                "type": "string",
+                "enum": [
+                  "ma_crossover",
+                  "rsi_reversion"
+                ]
+              },
+              "params": {
+                "type": "object",
+                "additionalProperties": true
+              },
+              "generated_at": {
+                "type": "string",
+                "format": "date-time"
+              },
+              "reference_price": {
+                "$ref": "#/$defs/metric"
+              }
             },
             "additionalProperties": true
           }
@@ -112,15 +258,27 @@
     "metadata": {
       "type": "object",
       "properties": {
-        "provider": { "type": "string" },
-        "currency": { "type": "string" },
+        "provider": {
+          "type": "string"
+        },
+        "currency": {
+          "type": "string"
+        },
         "data_quality": {
           "type": "string",
-          "enum": ["pending", "verified", "partial", "stale", "unverified"]
+          "enum": [
+            "pending",
+            "verified",
+            "partial",
+            "stale",
+            "unverified"
+          ]
         },
         "missing_fields": {
           "type": "array",
-          "items": { "type": "string" }
+          "items": {
+            "type": "string"
+          }
         }
       },
       "additionalProperties": true
@@ -129,18 +287,65 @@
   "additionalProperties": false,
   "$defs": {
     "metric": {
-      "type": ["object", "null"],
+      "type": [
+        "object",
+        "null"
+      ],
       "description": "A single observation with provenance. null means missing, never zero.",
-      "required": ["value", "observation_date", "source", "unit", "frequency"],
+      "required": [
+        "value",
+        "observation_date",
+        "source",
+        "unit",
+        "frequency"
+      ],
       "properties": {
-        "value": { "type": ["number", "null"] },
-        "observation_date": { "type": ["string", "null"], "format": "date-time" },
-        "release_date": { "type": ["string", "null"], "format": "date-time" },
-        "source": { "type": ["string", "null"] },
-        "unit": { "type": ["string", "null"] },
+        "value": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "observation_date": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "format": "date-time"
+        },
+        "release_date": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "format": "date-time"
+        },
+        "source": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "unit": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
         "frequency": {
-          "type": ["string", "null"],
-          "enum": ["daily", "weekly", "monthly", "quarterly", "annual", "event", null]
+          "type": [
+            "string",
+            "null"
+          ],
+          "enum": [
+            "daily",
+            "weekly",
+            "monthly",
+            "quarterly",
+            "annual",
+            "event",
+            null
+          ]
         }
       },
       "additionalProperties": false
@@ -150,19 +355,36 @@
       "description": "Named numeric series used to derive trends; oldest to newest.",
       "additionalProperties": {
         "type": "array",
-        "items": { "type": "number" }
+        "items": {
+          "type": "number"
+        }
       }
     },
     "bar": {
       "type": "object",
-      "required": ["date", "close"],
+      "required": [
+        "date",
+        "close"
+      ],
       "properties": {
-        "date": { "type": "string" },
-        "open": { "type": "number" },
-        "high": { "type": "number" },
-        "low": { "type": "number" },
-        "close": { "type": "number" },
-        "volume": { "type": "number" }
+        "date": {
+          "type": "string"
+        },
+        "open": {
+          "type": "number"
+        },
+        "high": {
+          "type": "number"
+        },
+        "low": {
+          "type": "number"
+        },
+        "close": {
+          "type": "number"
+        },
+        "volume": {
+          "type": "number"
+        }
       },
       "additionalProperties": false
     }

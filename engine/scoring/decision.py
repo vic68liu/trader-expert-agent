@@ -95,12 +95,12 @@ def _classify(score: float, thresholds: Mapping[str, float]) -> str:
 def _risk_gate(reports: Mapping[str, Mapping[str, Any]]) -> str:
     decision = (reports.get("risk") or {}).get("risk_decision")
     if decision == "REJECTED":
-        return "VETO"
+        return "BLOCKED"
     if decision == "APPROVED_WITH_RESTRICTIONS":
         return "RESTRICTED"
     if decision == "INSUFFICIENT_DATA" or decision is None:
         return "INSUFFICIENT_DATA"
-    return "OPEN"
+    return "PASS"
 
 
 def _audit_gate(reports: Mapping[str, Mapping[str, Any]]) -> str:
@@ -295,11 +295,32 @@ def run_decision(
     }
     weighted = sum(effective_weights[name] * value for name, value in available.items()) if total_weight else 0.0
     excluded = [name for name, value in scores.items() if value is None]
+    raw_weighted = sum(base_weights.get(name, 0.0) * value for name, value in available.items())
+    dimension_coverage = len(available) / len(DIMENSIONS)
+    comparability = "FULL" if not excluded else "PARTIAL" if len(available) >= 3 else "LOW"
 
     data_gate = validation.gate
     risk_gate = _risk_gate(reports)
     audit_gate = _audit_gate(reports)
     strategy_approval = (reports.get("auditor") or {}).get("strategy_approval")
+    critical_issues: list[str] = []
+    if data_gate == "FAIL":
+        critical_issues.append("DATA_GATE_FAIL")
+    if (reports.get("macro") or {}).get("gdp_check") == "implausible":
+        critical_issues.append("MACRO_GDP_SERIES_IMPLAUSIBLE")
+    if (reports.get("equity") or {}).get("status") == "insufficient_data":
+        critical_issues.append("EQUITY_EVIDENCE_INSUFFICIENT")
+    if risk_gate == "INSUFFICIENT_DATA":
+        critical_issues.append("RISK_PORTFOLIO_DATA_MISSING")
+    if audit_gate == "FAIL":
+        critical_issues.append("STRATEGY_AUDIT_FAILED")
+    critical_validation_status = "FAIL" if critical_issues else "PASS"
+    if data_gate == "FAIL" or risk_gate == "INSUFFICIENT_DATA" or audit_gate == "FAIL":
+        decision_eligibility = "BLOCKED"
+    elif critical_issues or data_gate == "CONDITIONAL":
+        decision_eligibility = "RESTRICTED"
+    else:
+        decision_eligibility = "FULL"
     candidate = _classify(weighted, thresholds)
     conflicts = _conflicts(scores, reports, candidate)
 
@@ -311,7 +332,7 @@ def run_decision(
         decision = INSUFFICIENT
         status = "insufficient_data"
         reasoning.append("Data-integrity gate failed: no reliable recommendation is possible.")
-    elif risk_gate == "VETO":
+    elif risk_gate == "BLOCKED":
         decision = REJECT
         reasoning.append("Risk veto: mandatory portfolio limits are breached; the trade is rejected.")
     elif risk_gate == "INSUFFICIENT_DATA":
@@ -379,6 +400,20 @@ def run_decision(
         f"excluded dimensions: {', '.join(excluded) or 'none'}",
     ]
 
+    dimension_confidences = [
+        (reports.get(name) or {}).get("confidence")
+        for name in available
+        if isinstance((reports.get(name) or {}).get("confidence"), (int, float))
+    ]
+    confidence_dimensions = {
+        "data_confidence": round(validation.quality_score, 3),
+        "macro_confidence": (reports.get("macro") or {}).get("confidence"),
+        "directional_confidence": round(sum(dimension_confidences) / len(dimension_confidences), 3) if dimension_confidences else None,
+        "strategy_confidence": 1.0 if audit_gate == "PASS" else 0.5 if audit_gate == "CONDITIONAL_PASS" else 0.0,
+        "risk_assessment_confidence": 1.0 if risk_gate == "PASS" else 0.6 if risk_gate == "RESTRICTED" else 0.0,
+        "overall_decision_confidence": round(confidence, 3),
+    }
+
     risk_warnings: list[str] = []
     for agent in ("risk", "liquidity", "bond", "auditor"):
         for warning in (reports.get(agent) or {}).get("risks", []) or []:
@@ -407,6 +442,14 @@ def run_decision(
         "strategy_approval": strategy_approval,
         "decision": decision,
         "score": round(weighted, 4),
+        "raw_weighted_score": round(raw_weighted, 4),
+        "coverage_adjusted_score": round(weighted, 4),
+        "dimension_coverage": round(dimension_coverage, 3),
+        "score_comparability_status": comparability,
+        "critical_issues": critical_issues,
+        "critical_validation_status": critical_validation_status,
+        "decision_eligibility": decision_eligibility,
+        "overall_data_quality_score": round(validation.quality_score, 4),
         "candidate": candidate,
         "weights": base_weights,
         "effective_weights": {name: round(value, 4) for name, value in effective_weights.items()},
@@ -421,6 +464,7 @@ def run_decision(
         "risk_warnings": risk_warnings,
         "confidence": round(confidence, 3),
         "confidence_basis": confidence_basis,
+        "confidence_dimensions": confidence_dimensions,
         "human_approval_required": True,
         "reasoning_summary": reasoning,
         "data_quality": validation.status,
