@@ -106,6 +106,13 @@
       "unit": "USD_millions",
       "frequency": "weekly",
       "transform": "latest"
+    },
+    {
+      "field": "data.commodities.gold",
+      "id": "NASDAQQGLDI",
+      "unit": "index",
+      "frequency": "daily",
+      "transform": "latest"
     }
   ],
   "history": [
