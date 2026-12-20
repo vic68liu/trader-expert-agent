@@ -176,21 +176,33 @@ environment variables.
 
 ### Full report and database
 
+Every run can produce the **same self-contained HTML page**, and the page and all data
+are stored in SQLite keyed by `run_date`.
+
 ```bash
 # one self-contained HTML with every agent report, the snapshot, ledger and raw JSON
 python -m engine full-report --result reports/run.json --snapshot snapshot.json \
     --ledger data/ledger --out reports/run_full.html
 
-# persist runs to SQLite (also available as: analyze ... --db data/ftea.db)
-python -m engine db init --path data/ftea.db
+# analyze also writes the same page and persists everything
+python -m engine analyze snapshot.json --db data/ftea.db --full-html reports/run_full.html
+
+# db save generates + stores the HTML report automatically (optional --html-out)
 python -m engine db save --result reports/run.json --snapshot snapshot.json \
-    --ledger data/ledger --path data/ftea.db
-python -m engine db list --path data/ftea.db
-python -m engine db show <run_id> --path data/ftea.db
+    --ledger data/ledger --path data/ftea.db --html-out reports/run_full.html
+
+# date-based queries and report export
+python -m engine db list --date 2026-12-18 --path data/ftea.db
+python -m engine db daily --path data/ftea.db
+python -m engine db export <run_id> --out reports/from_db.html --path data/ftea.db
 ```
 
-The database schema stores snapshots, runs, per-agent reports, conflicts, opportunities
-and ledger records, each with queryable summary columns plus the full JSON payload.
+`dashboard` now writes the same full report page. Scheduled cycles also write the HTML
+and save the run/report to the database by default (`--html-dir`, `--db`).
+
+The schema stores snapshots, runs (with `run_date`), per-agent reports, conflicts,
+opportunities, ledger records and the generated HTML report, each with queryable
+summary columns plus the full JSON/HTML payload.
 
 ### CI
 

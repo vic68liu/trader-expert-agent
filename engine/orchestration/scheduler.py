@@ -9,6 +9,10 @@ from typing import Any, Callable, Mapping
 
 from ..config import EngineConfig
 from ..ledger import RecommendationLedger, build_recommendations, evaluate_recommendations
+from ..reporting.full import build_full_report
+from ..store import connect as db_connect
+from ..store import save_ledger as db_save_ledger
+from ..store import save_run as db_save_run
 from .pipeline import run_analysis
 
 
@@ -21,6 +25,9 @@ def run_cycle(
     report_dir: str | Path = "reports/scheduled",
     evaluate_prices: Mapping[str, float] | None = None,
     timestamp: Any | None = None,
+    html_dir: str | Path | None = None,
+    db_path: str | Path | None = None,
+    title: str | None = None,
 ) -> dict[str, Any]:
     result = run_analysis(snapshot, portfolio, trade, config)
     stamp = datetime.now(timezone.utc).strftime("%Y%m%d-%H%M%S")
@@ -32,12 +39,32 @@ def run_cycle(
     rec_ids = ledger.record_many(build_recommendations(result["decision"], snapshot))
     evaluated = evaluate_recommendations(ledger, evaluate_prices, timestamp=timestamp) if evaluate_prices else []
 
+    html = None
+    html_path = None
+    if html_dir is not None or db_path is not None:
+        html = build_full_report(result, snapshot, ledger.merged(), title or f"FTEA {snapshot.get('dataset_id', 'report')}")
+    if html_dir is not None and html is not None:
+        html_path = Path(html_dir) / f"analysis-{stamp}.html"
+        html_path.parent.mkdir(parents=True, exist_ok=True)
+        html_path.write_text(html, encoding="utf-8")
+
+    run_id = None
+    if db_path is not None:
+        connection = db_connect(db_path)
+        try:
+            run_id = db_save_run(connection, result, snapshot, html=html, title=title)
+            db_save_ledger(connection, ledger_dir)
+        finally:
+            connection.close()
+
     return {
         "decision": result["decision"]["decision"],
         "market_regime": result["decision"]["market_regime"],
         "data_gate": result["decision"]["data_gate"],
         "risk_gate": result["decision"]["risk_gate"],
         "report_path": str(report_path),
+        "html_path": None if html_path is None else str(html_path),
+        "run_id": run_id,
         "recommendations": rec_ids,
         "evaluated": evaluated,
         "result": result,

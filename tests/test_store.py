@@ -5,7 +5,15 @@ from pathlib import Path
 
 from engine.ledger import RecommendationLedger, build_recommendations
 from engine.orchestration.pipeline import run_analysis
-from engine.store import connect, get_run, list_runs, save_ledger, save_run
+from engine.store import (
+    connect,
+    daily_summary,
+    get_report,
+    get_run,
+    list_runs,
+    save_ledger,
+    save_run,
+)
 
 SAMPLE_DIR = Path(__file__).resolve().parent.parent / "data" / "samples"
 
@@ -44,6 +52,29 @@ class StoreTests(unittest.TestCase):
             save_run(connection, result, snapshot, run_id=run_id)
             self.assertEqual(connection.execute("SELECT COUNT(*) FROM runs").fetchone()[0], 1)
             self.assertEqual(connection.execute("SELECT COUNT(*) FROM agent_reports").fetchone()[0], 7)
+            connection.close()
+
+    def test_save_report_by_date(self):
+        snapshot = load("market_snapshot_sample.json")
+        result = run_analysis(snapshot)
+        html = "<!doctype html><html><body>report</body></html>"
+        with tempfile.TemporaryDirectory() as directory:
+            connection = connect(Path(directory) / "ftea.db")
+            run_id = save_run(connection, result, snapshot, html=html, title="Test report")
+            report = get_report(connection, run_id)
+            self.assertIsNotNone(report)
+            self.assertEqual(report["html"], html)
+            self.assertEqual(report["run_date"], "2026-12-18")
+
+            runs = list_runs(connection)
+            self.assertEqual(runs[0]["run_date"], "2026-12-18")
+            self.assertEqual(runs[0]["has_report"], 1)
+            self.assertEqual(len(list_runs(connection, date="2026-12-18")), 1)
+            self.assertEqual(len(list_runs(connection, date="2000-01-01")), 0)
+
+            daily = daily_summary(connection)
+            self.assertEqual(daily[0]["run_date"], "2026-12-18")
+            self.assertEqual(daily[0]["runs"], 1)
             connection.close()
 
     def test_save_ledger(self):

@@ -18,8 +18,11 @@ python -m engine evaluate                # acceptance scenarios; exits non-zero 
 python -m engine dashboard --result reports/demo_result.json --out reports/dashboard.html
 python -m engine narrate --result reports/demo_result.json --prompt-only
 python -m engine full-report --result reports/demo_result.json --snapshot data/samples/market_snapshot_sample.json --out reports/full.html
+python -m engine analyze data/samples/market_snapshot_sample.json --db data/ftea.db --full-html reports/full.html
 python -m engine db save --result reports/demo_result.json --snapshot data/samples/market_snapshot_sample.json --path data/ftea.db
-python -m engine db list --path data/ftea.db
+python -m engine db list --date 2026-12-18 --path data/ftea.db
+python -m engine db daily --path data/ftea.db
+python -m engine db export <run_id> --out reports/from_db.html --path data/ftea.db
 python -m engine schedule data/samples/market_snapshot_sample.json --iterations 1
 python data/samples/generate_sample.py   # regenerate deterministic fixtures
 ```

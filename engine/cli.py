@@ -39,10 +39,11 @@ from .providers import (
     write_snapshot,
 )
 from .providers.csv_json import metrics_from_records
-from .reporting.dashboard import write_dashboard
-from .reporting.full import write_full_report
+from .reporting.full import build_full_report, write_full_report
 from .store import (
     connect as db_connect,
+    daily_summary as db_daily_summary,
+    get_report as db_get_report,
     get_run as db_get_run,
     list_runs as db_list_runs,
     save_ledger as db_save_ledger,
@@ -89,13 +90,20 @@ def cmd_analyze(args: argparse.Namespace) -> int:
         _write(result["markdown"], args.out)
     if args.json:
         _write(json.dumps(result, indent=2, default=str), args.json)
+    snapshot = _read_json(args.snapshot)
+    html = None
+    if args.dashboard or args.full_html or args.db:
+        html = build_full_report(result, snapshot)
     if args.dashboard:
-        target = write_dashboard(result, args.dashboard)
+        target = write_full_report(result, args.dashboard, snapshot)
+        print(f"wrote {target}")
+    if args.full_html:
+        target = write_full_report(result, args.full_html, snapshot)
         print(f"wrote {target}")
     if args.db:
         connection = db_connect(args.db)
         try:
-            run_id = db_save_run(connection, result, _read_json(args.snapshot))
+            run_id = db_save_run(connection, result, snapshot, html=html)
         finally:
             connection.close()
         print(f"saved run {run_id} to {args.db}")
@@ -262,7 +270,8 @@ def _load_result(args: argparse.Namespace) -> dict:
 
 def cmd_dashboard(args: argparse.Namespace) -> int:
     result = _load_result(args)
-    target = write_dashboard(result, args.out, args.title)
+    snapshot = _read_json(args.snapshot) if getattr(args, "snapshot", None) else None
+    target = write_full_report(result, args.out, snapshot, title=args.title)
     print(f"wrote {target}")
     return 0
 
@@ -310,13 +319,15 @@ def cmd_schedule(args: argparse.Namespace) -> int:
             ledger_dir=args.ledger,
             report_dir=args.reports,
             evaluate_prices=prices,
+            html_dir=args.html_dir,
+            db_path=args.db,
         )
 
     def report(summary: dict) -> None:
         print(
             f"cycle decision={summary['decision']} regime={summary['market_regime']} "
-            f"report={summary['report_path']} recs={len(summary['recommendations'])} "
-            f"evaluated={len(summary['evaluated'])}"
+            f"report={summary['report_path']} html={summary.get('html_path')} run={summary.get('run_id')} "
+            f"recs={len(summary['recommendations'])} evaluated={len(summary['evaluated'])}"
         )
 
     iterations = None if args.iterations == 0 else args.iterations
@@ -343,13 +354,17 @@ def cmd_db_init(args: argparse.Namespace) -> int:
 def cmd_db_save(args: argparse.Namespace) -> int:
     result = _read_json(args.result)
     snapshot = _read_json(args.snapshot) if args.snapshot else None
+    ledger_records = RecommendationLedger(args.ledger).merged() if args.ledger else None
+    html = build_full_report(result, snapshot, ledger_records, args.title) if snapshot else None
     connection = db_connect(args.path)
     try:
-        run_id = db_save_run(connection, result, snapshot, args.run_id)
+        run_id = db_save_run(connection, result, snapshot, args.run_id, html=html, title=args.title)
         ledger_counts = db_save_ledger(connection, args.ledger) if args.ledger else None
     finally:
         connection.close()
-    print(f"saved run {run_id}")
+    if args.html_out and html:
+        write_full_report(result, args.html_out, snapshot, ledger_records, args.title)
+    print(f"saved run {run_id} (run_date={snapshot.get('timestamp', '')[:10] if snapshot else 'n/a'})")
     if ledger_counts:
         print(f"ledger: {ledger_counts}")
     return 0
@@ -358,10 +373,36 @@ def cmd_db_save(args: argparse.Namespace) -> int:
 def cmd_db_list(args: argparse.Namespace) -> int:
     connection = db_connect(args.path)
     try:
-        runs = db_list_runs(connection, args.limit)
+        runs = db_list_runs(connection, args.limit, args.date)
     finally:
         connection.close()
     print(json.dumps(runs, indent=2, default=str))
+    return 0
+
+
+def cmd_db_daily(args: argparse.Namespace) -> int:
+    connection = db_connect(args.path)
+    try:
+        summary = db_daily_summary(connection, args.limit)
+    finally:
+        connection.close()
+    print(json.dumps(summary, indent=2, default=str))
+    return 0
+
+
+def cmd_db_export(args: argparse.Namespace) -> int:
+    connection = db_connect(args.path)
+    try:
+        report = db_get_report(connection, args.run_id)
+    finally:
+        connection.close()
+    if report is None:
+        print(f"no stored report for run: {args.run_id}", file=sys.stderr)
+        return 1
+    target = Path(args.out)
+    target.parent.mkdir(parents=True, exist_ok=True)
+    target.write_text(report["html"], encoding="utf-8")
+    print(f"wrote {target} ({len(report['html'])} bytes, run_date={report['run_date']})")
     return 0
 
 
@@ -507,8 +548,9 @@ def build_parser() -> argparse.ArgumentParser:
     analyze.add_argument("--config")
     analyze.add_argument("--out", help="write the Markdown report to this path")
     analyze.add_argument("--json", help="write the full JSON result to this path")
-    analyze.add_argument("--dashboard", help="write the HTML dashboard to this path")
-    analyze.add_argument("--db", help="save the run to a SQLite database")
+    analyze.add_argument("--dashboard", help="write the full HTML report to this path")
+    analyze.add_argument("--full-html", help="write the full HTML report to this path")
+    analyze.add_argument("--db", help="save the run and full HTML report to a SQLite database")
     analyze.add_argument("--verbose", action="store_true")
     analyze.set_defaults(func=cmd_analyze)
 
@@ -637,6 +679,8 @@ def build_parser() -> argparse.ArgumentParser:
     schedule.add_argument("--config")
     schedule.add_argument("--ledger", default=str(Path("data") / "ledger"))
     schedule.add_argument("--reports", default=str(Path("reports") / "scheduled"))
+    schedule.add_argument("--html-dir", default=str(Path("reports") / "scheduled"))
+    schedule.add_argument("--db", default=str(Path("data") / "ftea.db"))
     schedule.add_argument("--interval", type=float, default=3600.0)
     schedule.add_argument("--iterations", type=int, default=1, help="0 means run forever")
     schedule.add_argument("--evaluate", action="store_true", help="also mark open recommendations to market")
@@ -663,11 +707,14 @@ def build_parser() -> argparse.ArgumentParser:
     db_save.add_argument("--snapshot")
     db_save.add_argument("--ledger")
     db_save.add_argument("--run-id")
+    db_save.add_argument("--html-out", help="also write the generated full HTML to this path")
+    db_save.add_argument("--title", default="FTEA Full Report")
     db_save.add_argument("--path", default=db_default)
     db_save.set_defaults(func=cmd_db_save)
 
-    db_list = db_sub.add_parser("list", help="list saved runs")
+    db_list = db_sub.add_parser("list", help="list saved runs (optionally by date)")
     db_list.add_argument("--limit", type=int, default=50)
+    db_list.add_argument("--date", help="filter by run_date YYYY-MM-DD")
     db_list.add_argument("--path", default=db_default)
     db_list.set_defaults(func=cmd_db_list)
 
@@ -675,6 +722,17 @@ def build_parser() -> argparse.ArgumentParser:
     db_show.add_argument("run_id")
     db_show.add_argument("--path", default=db_default)
     db_show.set_defaults(func=cmd_db_show)
+
+    db_daily = db_sub.add_parser("daily", help="summarize runs by date")
+    db_daily.add_argument("--limit", type=int, default=60)
+    db_daily.add_argument("--path", default=db_default)
+    db_daily.set_defaults(func=cmd_db_daily)
+
+    db_export = db_sub.add_parser("export", help="write a stored HTML report to a file")
+    db_export.add_argument("run_id")
+    db_export.add_argument("--out", required=True)
+    db_export.add_argument("--path", default=db_default)
+    db_export.set_defaults(func=cmd_db_export)
 
     evaluate = subparsers.add_parser("evaluate", help="run the agent evaluation acceptance scenarios")
     evaluate.add_argument("--scenario", action="append", help="run only these scenarios (repeatable)")

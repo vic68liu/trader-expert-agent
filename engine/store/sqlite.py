@@ -26,6 +26,7 @@ CREATE TABLE IF NOT EXISTS runs (
   run_id TEXT PRIMARY KEY,
   dataset_id TEXT,
   as_of TEXT,
+  run_date TEXT,
   decision TEXT,
   market_regime TEXT,
   score REAL,
@@ -79,8 +80,17 @@ CREATE TABLE IF NOT EXISTS ledger_outcomes (
   alpha_pct REAL,
   payload TEXT NOT NULL
 );
+CREATE TABLE IF NOT EXISTS reports (
+  run_id TEXT PRIMARY KEY,
+  run_date TEXT NOT NULL,
+  title TEXT,
+  html TEXT NOT NULL,
+  created_at TEXT NOT NULL
+);
 CREATE INDEX IF NOT EXISTS idx_runs_created ON runs(created_at);
+CREATE INDEX IF NOT EXISTS idx_runs_date ON runs(run_date);
 CREATE INDEX IF NOT EXISTS idx_agents_run ON agent_reports(run_id);
+CREATE INDEX IF NOT EXISTS idx_reports_date ON reports(run_date);
 """
 
 
@@ -99,11 +109,42 @@ def connect(path: str | Path = "data/ftea.db") -> sqlite3.Connection:
 
 def init_db(connection: sqlite3.Connection) -> None:
     connection.executescript(SCHEMA)
+    columns = {row[1] for row in connection.execute("PRAGMA table_info(runs)")}
+    if "run_date" not in columns:
+        connection.execute("ALTER TABLE runs ADD COLUMN run_date TEXT")
+        connection.execute("CREATE INDEX IF NOT EXISTS idx_runs_date ON runs(run_date)")
     connection.commit()
 
 
 def _json(value: Any) -> str:
     return json.dumps(value, ensure_ascii=False, sort_keys=True, default=str)
+
+
+def _run_date(result: Mapping[str, Any], snapshot: Mapping[str, Any] | None) -> str:
+    decision = result.get("decision") or {}
+    for value in (decision.get("as_of"), (snapshot or {}).get("timestamp")):
+        if isinstance(value, str) and len(value) >= 10:
+            return value[:10]
+    return datetime.now(timezone.utc).date().isoformat()
+
+
+def save_report(
+    connection: sqlite3.Connection,
+    run_id: str,
+    run_date: str,
+    html: str,
+    title: str | None = None,
+) -> None:
+    connection.execute(
+        """
+        INSERT INTO reports (run_id, run_date, title, html, created_at)
+        VALUES (?, ?, ?, ?, ?)
+        ON CONFLICT(run_id) DO UPDATE SET
+          run_date=excluded.run_date, title=excluded.title, html=excluded.html
+        """,
+        (run_id, run_date, title, html, _now()),
+    )
+    connection.commit()
 
 
 def save_snapshot(connection: sqlite3.Connection, snapshot: Mapping[str, Any]) -> str:
@@ -151,25 +192,29 @@ def save_run(
     result: Mapping[str, Any],
     snapshot: Mapping[str, Any] | None = None,
     run_id: str | None = None,
+    html: str | None = None,
+    title: str | None = None,
 ) -> str:
     decision = result.get("decision") or {}
     created_at = _now()
     run_id = run_id or _run_id(result, created_at)
+    run_date = _run_date(result, snapshot)
     snapshot_id = None
     if snapshot is not None:
         snapshot_id = save_snapshot(connection, snapshot)
 
     connection.execute(
         """
-        INSERT INTO runs (run_id, dataset_id, as_of, decision, market_regime, score, confidence,
+        INSERT INTO runs (run_id, dataset_id, as_of, run_date, decision, market_regime, score, confidence,
                           data_gate, risk_gate, audit_gate, created_at, snapshot_id, result_json)
-        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-        ON CONFLICT(run_id) DO UPDATE SET result_json=excluded.result_json
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+        ON CONFLICT(run_id) DO UPDATE SET result_json=excluded.result_json, run_date=excluded.run_date
         """,
         (
             run_id,
             snapshot_id or (snapshot or {}).get("dataset_id"),
             decision.get("as_of"),
+            run_date,
             decision.get("decision"),
             decision.get("market_regime"),
             decision.get("score"),
@@ -205,6 +250,8 @@ def save_run(
         )
 
     connection.commit()
+    if html is not None:
+        save_report(connection, run_id, run_date, html, title)
     return run_id
 
 
@@ -263,12 +310,20 @@ def save_ledger(connection: sqlite3.Connection, directory: str | Path = "data/le
     return {"recommendations": rec_count, "outcomes": outcome_count}
 
 
-def list_runs(connection: sqlite3.Connection, limit: int = 50) -> list[dict[str, Any]]:
-    rows = connection.execute(
-        "SELECT run_id, dataset_id, as_of, decision, market_regime, score, confidence, "
-        "data_gate, risk_gate, audit_gate, created_at FROM runs ORDER BY created_at DESC LIMIT ?",
-        (limit,),
-    ).fetchall()
+def list_runs(connection: sqlite3.Connection, limit: int = 50, date: str | None = None) -> list[dict[str, Any]]:
+    query = (
+        "SELECT run_id, dataset_id, as_of, run_date, decision, market_regime, score, confidence, "
+        "data_gate, risk_gate, audit_gate, created_at, "
+        "(SELECT COUNT(*) FROM reports WHERE reports.run_id = runs.run_id) AS has_report "
+        "FROM runs"
+    )
+    params: list[Any] = []
+    if date:
+        query += " WHERE run_date = ?"
+        params.append(date)
+    query += " ORDER BY created_at DESC LIMIT ?"
+    params.append(limit)
+    rows = connection.execute(query, params).fetchall()
     return [dict(row) for row in rows]
 
 
@@ -280,4 +335,28 @@ def get_run(connection: sqlite3.Connection, run_id: str) -> dict[str, Any] | Non
     record["result"] = json.loads(record.pop("result_json"))
     reports = connection.execute("SELECT agent, status, confidence, payload FROM agent_reports WHERE run_id=?", (run_id,)).fetchall()
     record["reports"] = {item["agent"]: json.loads(item["payload"]) for item in reports}
+    record["has_report"] = connection.execute("SELECT 1 FROM reports WHERE run_id=?", (run_id,)).fetchone() is not None
     return record
+
+
+def get_report(connection: sqlite3.Connection, run_id: str) -> dict[str, Any] | None:
+    row = connection.execute("SELECT run_id, run_date, title, html, created_at FROM reports WHERE run_id=?", (run_id,)).fetchone()
+    return dict(row) if row else None
+
+
+def daily_summary(connection: sqlite3.Connection, limit: int = 60) -> list[dict[str, Any]]:
+    rows = connection.execute(
+        """
+        SELECT run_date, COUNT(*) AS runs,
+               GROUP_CONCAT(DISTINCT decision) AS decisions,
+               SUM(CASE WHEN risk_gate = 'OPEN' THEN 1 ELSE 0 END) AS risk_open,
+               SUM(CASE WHEN audit_gate = 'PASS' THEN 1 ELSE 0 END) AS audit_pass
+        FROM runs
+        WHERE run_date IS NOT NULL
+        GROUP BY run_date
+        ORDER BY run_date DESC
+        LIMIT ?
+        """,
+        (limit,),
+    ).fetchall()
+    return [dict(row) for row in rows]

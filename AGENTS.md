@@ -83,8 +83,11 @@ python -m engine dashboard --result reports/demo_result.json --out reports/dashb
 python -m engine narrate --result reports/demo_result.json --out reports/narrative.md
 python -m engine schedule <snapshot> --portfolio <portfolio> --iterations 1
 python -m engine full-report --result <result.json> --snapshot <snapshot> --out reports/full.html
+python -m engine analyze <snapshot> --db data/ftea.db --full-html reports/full.html
 python -m engine db save --result <result.json> --snapshot <snapshot> --path data/ftea.db
-python -m engine db list --path data/ftea.db
+python -m engine db list --date 2026-12-18 --path data/ftea.db
+python -m engine db daily --path data/ftea.db
+python -m engine db export <run_id> --out reports/from_db.html --path data/ftea.db
 python -m unittest discover -s tests -v
 python scripts/validate_schemas.py
 ```
