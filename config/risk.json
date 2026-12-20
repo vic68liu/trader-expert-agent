@@ -1,0 +1,22 @@
+{
+  "risk_limits": {
+    "max_position_pct": 0.10,
+    "max_sector_pct": 0.30,
+    "max_drawdown_pct": 0.20,
+    "max_portfolio_leverage": 1.0,
+    "risk_per_trade": 0.01,
+    "max_correlation": 0.85,
+    "max_currency_pct": 0.50
+  },
+  "data_limits": {
+    "max_staleness_days": {
+      "daily": 5,
+      "weekly": 14,
+      "monthly": 45,
+      "quarterly": 120,
+      "annual": 400,
+      "event": 7
+    },
+    "min_completeness": 0.60
+  }
+}

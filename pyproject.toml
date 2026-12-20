@@ -1,0 +1,34 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "trader-expert-agent"
+version = "0.1.0"
+description = "Data-driven multi-agent financial trading research and decision-support engine"
+readme = "README.md"
+requires-python = ">=3.10"
+license = { text = "MIT" }
+dependencies = []
+
+[project.optional-dependencies]
+dev = ["jsonschema>=4.20"]
+
+[project.scripts]
+ftea = "engine.cli:main"
+
+[tool.setuptools]
+packages = [
+  "engine",
+  "engine.indicators",
+  "engine.agents",
+  "engine.portfolio",
+  "engine.backtesting",
+  "engine.scoring",
+  "engine.reporting",
+  "engine.orchestration",
+]
+
+[tool.ruff]
+line-length = 120
+target-version = "py310"

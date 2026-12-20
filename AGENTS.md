@@ -45,6 +45,27 @@ Specialist agents analyze **independently**. The Investment Decision Engine (`in
 
 When evidence is insufficient → `WAIT` / `INSUFFICIENT_DATA`. When risk is dangerous → reduce risk.
 
+## Engine implementation
+
+The deterministic Python engine (stdlib only) implements the agents' math and gates:
+
+- `engine/validation.py` — data-integrity gate.
+- `engine/indicators/`, `engine/portfolio/`, `engine/backtesting/` — indicators, risk math, metrics.
+- `engine/agents/` — rule-based macro, liquidity, bond, equity, technical, risk, auditor.
+- `engine/scoring/decision.py` — decision hierarchy, weights, conflicts, scenarios.
+- `engine/orchestration/pipeline.py` + `engine/cli.py` — end-to-end run.
+
+Commands:
+
+```bash
+python -m engine demo
+python -m engine validate data/samples/market_snapshot_sample.json
+python -m engine analyze <snapshot> --portfolio <portfolio> --trade <trade> --out reports/report.md
+python -m unittest discover -s tests -v
+```
+
+Any new calculation or gate requires a unit test. Contract changes require a matching `schemas/*.schema.json` update.
+
 ## Safety
 
 This system is decision-support only. It must never execute transactions. Every recommendation requires explicit human approval.
@@ -52,7 +73,9 @@ This system is decision-support only. It must never execute transactions. Every 
 ## File ownership
 
 - `.opencode/agent/` — agent prompts (this repo's source of truth for behaviour).
+- `.opencode/skill/ftea-engine/` — engine usage skill.
+- `engine/`, `tests/`, `config/` — deterministic implementation.
 - `schemas/` — JSON data contracts.
 - `workflows/` — orchestration documentation.
 - `reports/` — generated research reports (gitignored output).
-- `data/` — raw/processed inputs (gitignored; never commit secrets or licensed data).
+- `data/samples/` — committed deterministic fixtures; other `data/` inputs are gitignored and must never contain secrets or licensed data.

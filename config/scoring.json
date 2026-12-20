@@ -1,0 +1,15 @@
+{
+  "weights": {
+    "macro": 0.25,
+    "liquidity": 0.20,
+    "fundamentals": 0.20,
+    "technical": 0.20,
+    "risk": 0.15
+  },
+  "thresholds": {
+    "strong_buy": 0.60,
+    "buy": 0.25,
+    "sell": -0.25,
+    "strong_sell": -0.60
+  }
+}

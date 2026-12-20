@@ -1,0 +1,7 @@
+{
+  "ticker": "GLD",
+  "direction": "BUY",
+  "entry": 246.3,
+  "stop_loss": 233.99,
+  "risk_per_trade": 0.004
+}

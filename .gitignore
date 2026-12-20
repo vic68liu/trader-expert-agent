@@ -3,8 +3,10 @@ reports/**/*.md
 reports/**/*.json
 !reports/.gitkeep
 
-# Raw / licensed market data
-data/
+# Raw / licensed market data (curated samples are tracked)
+data/*
+!data/samples/
+!data/samples/**
 
 # Secrets
 .env

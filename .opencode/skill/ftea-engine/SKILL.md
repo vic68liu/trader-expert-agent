@@ -1,0 +1,38 @@
+---
+name: ftea-engine
+description: Use when running, testing, extending or debugging the Financial Trading Expert Agent Python engine — CLI commands `python -m engine analyze|validate|demo`, market snapshot data contracts, technical indicators, portfolio risk, backtesting, or the decision pipeline. Trigger on "run analysis", "run demo", "validate snapshot", "engineering the engine", "add an agent rule", "backtest".
+---
+
+# FTEA Engine
+
+Deterministic Python implementation behind the FTEA agents. Standard library only.
+
+## Run
+
+```bash
+python -m engine demo
+python -m engine validate data/samples/market_snapshot_sample.json
+python -m engine analyze <snapshot.json> --portfolio <portfolio.json> --trade <trade.json> --out reports/report.md --json reports/result.json
+python -m unittest discover -s tests -v
+python data/samples/generate_sample.py   # regenerate deterministic fixtures
+```
+
+## Modules
+
+- `engine/contracts.py` — metric access, evidence, report envelope. Missing data is `None`, never `0`.
+- `engine/validation.py` — data-integrity gate (missing/stale/future/zero/duplicates).
+- `engine/indicators/technical.py` — SMA/EMA/RSI/MACD/ATR/Bollinger/OBV/support-resistance.
+- `engine/portfolio/risk.py` — position sizing, drawdown, VaR/ES, correlation, stress tests.
+- `engine/backtesting/` — metrics and long-only `ma_crossover` / `rsi_reversion` simulations.
+- `engine/agents/` — rule-based macro, liquidity, bond, equity, technical, risk, auditor.
+- `engine/scoring/decision.py` — gates, weights, conflicts, scenarios, final decision.
+- `engine/orchestration/pipeline.py` — runs all agents then the decision engine; renders a report.
+- `engine/cli.py` — `validate`, `analyze`, `demo`, `version`.
+
+## Rules when extending
+
+- Keep agents independent; never let one agent read another's conclusion.
+- Preserve the decision hierarchy: data gate → audit gate → risk veto → regime → fundamentals → technical.
+- Risk veto must never be overridden by positive scores.
+- Add a unit test under `tests/` for every new calculation or gate.
+- Update `schemas/*.schema.json` when the input/output contract changes.

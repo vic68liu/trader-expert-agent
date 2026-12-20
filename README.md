@@ -26,7 +26,7 @@ Nine opencode agents live in `.opencode/agent/`:
 - `schemas/common-agent-output.schema.json` — shared output envelope every specialist extends.
 - `schemas/decision.schema.json` — final decision from the Investment Decision Engine.
 
-## Usage
+## Usage — agent mode
 
 Run opencode from this directory so `.opencode/` is the project config scope:
 
@@ -48,6 +48,44 @@ Or use the bundled command:
 /daily-analysis @snapshot.json
 ```
 
+## Usage — engine mode
+
+A deterministic Python engine (standard library only, Python >= 3.10) implements the
+calculations and gates so the pipeline runs without an LLM:
+
+```bash
+python -m engine demo
+python -m engine validate data/samples/market_snapshot_sample.json
+python -m engine analyze data/samples/market_snapshot_sample.json \
+    --portfolio data/samples/portfolio_sample.json \
+    --trade data/samples/proposed_trade_sample.json \
+    --out reports/daily.md --json reports/daily.json
+python -m unittest discover -s tests -v
+```
+
+`demo` regenerates `reports/demo_report.md` from the bundled sample.
+
+### Engine layout
+
+| Path | Purpose |
+| --- | --- |
+| `engine/contracts.py` | Metric access, evidence, common report envelope |
+| `engine/validation.py` | Data-integrity gate (missing, stale, future, zero, duplicates) |
+| `engine/indicators/` | SMA, EMA, RSI, MACD, ATR, Bollinger, OBV, support/resistance |
+| `engine/portfolio/` | Position sizing, drawdown, VaR/ES, correlation, stress tests |
+| `engine/backtesting/` | Performance metrics and long-only strategy simulations |
+| `engine/agents/` | Rule-based macro, liquidity, bond, equity, technical, risk, auditor |
+| `engine/scoring/` | Decision hierarchy, weights, conflicts, scenarios |
+| `engine/orchestration/` | End-to-end pipeline |
+| `engine/reporting/` | Markdown research report |
+| `engine/cli.py` | `validate`, `analyze`, `demo`, `version` |
+| `config/` | Scoring weights/thresholds and risk/data limits |
+| `data/samples/` | Deterministic fixtures + `generate_sample.py` |
+| `tests/` | 40+ unit and integration tests |
+
+The agent prompts and the engine share the same contracts in `schemas/`; the engine is
+the deterministic floor, and the agents provide reasoning and narrative on top.
+
 ## Orchestration
 
 See `workflows/daily-market-analysis.md` for the full 12-step execution sequence. In short:
@@ -59,12 +97,19 @@ data ingestion → validation → (macro‖liquidity‖bond‖equity‖technical
 
 ## Status / roadmap
 
-This repository currently delivers the **agent definitions, data contracts and orchestration docs** (the prompt layer). Recommended next milestones:
+Delivered:
 
-1. Python engine: indicator/scoring/portfolio/backtesting/validation modules.
-2. Provider connectors (FRED, US Treasury, AkShare, market-data APIs) kept independent of agents.
-3. Recommendation ledger + performance evaluation (win rate, profit factor, Sharpe, Sortino, drawdown).
-4. Automated reports and a monitoring dashboard.
+- Nine opencode agents (prompt layer) + skill + orchestration docs.
+- Data contracts (`schemas/`) shared by agents and engine.
+- Working Python engine: validation, indicators, portfolio risk, backtesting, rule-based specialists, decision engine, reporting, CLI.
+- Deterministic sample data and a 40-test suite.
+
+Next milestones:
+
+1. Provider connectors (FRED, US Treasury, AkShare, market-data APIs), kept independent of agents.
+2. Recommendation ledger + performance evaluation over time (win rate, profit factor, Sharpe, Sortino, drawdown).
+3. LLM-backed agents that consume the engine outputs for narrative reasoning, with the engine as a guardrail.
+4. Automated scheduling and a monitoring dashboard.
 5. An agent evaluation framework checking correctness, reproducibility and risk-control bypass resistance.
 
 ## Safety
