@@ -55,6 +55,9 @@ def run_analysis(
     result["report"] = report
     result["markdown"] = render_markdown(report, result)
     result["aqa"] = run_aqa(result)
+    result["report"] = build_report(result)
+    result["markdown"] = render_markdown(result["report"], result)
+    result["aqa"] = run_aqa(result)
     return result
 
 

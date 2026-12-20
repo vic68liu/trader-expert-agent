@@ -64,24 +64,33 @@ def run_aqa(result: Mapping[str, Any]) -> dict[str, Any]:
     risk_amount = sizing.get("risk_amount")
     utilization = sizing.get("risk_budget_utilization")
     capital = (risk.get("portfolio_exposure") or {}).get("capital")
-    max_risk = sizing.get("risk_per_trade", sizing.get("maximum_risk_per_trade"))
+    max_risk = sizing.get("maximum_risk_per_trade")
+    trade_risk = sizing.get("risk_per_trade")
+    risk_budget = sizing.get("risk_budget")
     risk_ok = True
     risk_detail = "sizing not present"
     if all(isinstance(x, (int, float)) for x in (quantity, entry, stop, notional, risk_amount)) and capital and max_risk:
         recomputed_notional = quantity * entry
         recomputed_risk = quantity * abs(entry - stop)
-        recomputed_util = recomputed_risk / (capital * max_risk) if capital * max_risk else None
+        expected_budget = capital * max_risk
+        recomputed_util = recomputed_risk / expected_budget if expected_budget else None
         risk_ok = (
             _close(float(notional), recomputed_notional)
             and _close(float(risk_amount), recomputed_risk)
+            and isinstance(risk_budget, (int, float))
+            and _close(float(risk_budget), expected_budget)
             and (utilization is None or recomputed_util is None or _close(float(utilization), recomputed_util))
+            and (trade_risk is None or trade_risk <= max_risk + 1e-9)
         )
         risk_detail = (
             f"notional {notional} vs {round(recomputed_notional, 2)}; "
             f"risk {risk_amount} vs {round(recomputed_risk, 2)}; "
+            f"budget {risk_budget} vs {round(expected_budget, 2)}; "
             f"util {utilization} vs {None if recomputed_util is None else round(recomputed_util, 4)}"
         )
     _check(checks, "risk_arithmetic", risk_ok, risk_detail)
+    _check(checks, "risk_budget_basis", risk_budget is None or (capital and max_risk and _close(float(risk_budget), capital * max_risk)),
+           f"risk_budget={risk_budget}, capital*max={None if not capital or not max_risk else capital * max_risk}")
 
     equity = reports.get("equity") or {}
     if equity.get("status") == "insufficient_data":
@@ -110,6 +119,43 @@ def run_aqa(result: Mapping[str, Any]) -> dict[str, Any]:
         report = reports.get(report_name) or {}
         has_evidence = bool(report.get("evidence") or report.get("observations"))
         _check(checks, f"evidence_{report_name}", has_evidence, "evidence/observations present")
+
+    bond = reports.get("bond") or {}
+    curve = bond.get("yield_curve") if isinstance(bond.get("yield_curve"), Mapping) else {}
+    if curve.get("current_10y_2y_spread_pct") is not None and curve.get("prior_10y_2y_spread_pct") is not None:
+        expected_change = (float(curve["current_10y_2y_spread_pct"]) - float(curve["prior_10y_2y_spread_pct"])) * 100
+        reported_change = curve.get("spread_change_bps")
+        _check(checks, "bond_spread_change",
+               isinstance(reported_change, (int, float)) and _close(float(reported_change), expected_change, 0.02),
+               f"reported={reported_change} bps, expected={round(expected_change, 2)} bps")
+        if curve.get("movement_classification") == "VERIFIED":
+            _check(checks, "bond_movement_verified", isinstance(curve.get("movement"), str),
+                   f"movement={curve.get('movement')}")
+
+    liquidity = reports.get("liquidity") or {}
+    usd = liquidity.get("usd_index") if isinstance(liquidity.get("usd_index"), Mapping) else {}
+    if usd:
+        _check(checks, "usd_series_identity", usd.get("is_ice_dxy") is False and usd.get("series") == "DTWEXBGS",
+               f"series={usd.get('series')}, is_ice_dxy={usd.get('is_ice_dxy')}")
+
+    risk_report = reports.get("risk") or {}
+    if risk_report.get("concentration_risk") is not None and (
+        (risk_report.get("position_sizing") or {}).get("illustrative")
+        or (risk_report.get("portfolio_exposure") or {}).get("total_value") in (0, None)
+    ):
+        _check(checks, "concentration_unknown", risk_report.get("concentration_risk") == "unknown",
+               f"concentration={risk_report.get('concentration_risk')}")
+
+    if decision.get("critical_issues"):
+        _check(checks, "critical_consistency",
+               decision.get("critical_validation_status") == "FAIL" and decision.get("decision_eligibility") != "FULL",
+               f"critical={decision.get('critical_issues')}, status={decision.get('critical_validation_status')}, eligibility={decision.get('decision_eligibility')}")
+
+    report_obj = result.get("report") if isinstance(result.get("report"), Mapping) else {}
+    report_aqa = report_obj.get("aqa") if isinstance(report_obj.get("aqa"), Mapping) else {}
+    if report_aqa:
+        _check(checks, "aqa_report_sync", report_aqa.get("status") == (result.get("aqa") or {}).get("status"),
+               f"report={report_aqa.get('status')}, aqa={(result.get('aqa') or {}).get('status')}")
 
     failures = [item for item in checks if item["status"] == "FAIL"]
     critical = [item["check"] for item in failures]

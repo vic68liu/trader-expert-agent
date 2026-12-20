@@ -78,17 +78,32 @@ def analyze(snapshot: Mapping[str, Any]) -> dict[str, Any]:
     else:
         direction = "stable"
 
-    spread_hist = [a - b for a, b in zip(two_hist, ten_hist)] if two_hist and ten_hist else []
-    spread_change = None
-    if spread_hist:
-        spread_change = round(spread_hist[-1] - spread_hist[0], 3)
+    spread_hist = [b - a for a, b in zip(two_hist, ten_hist)] if two_hist and ten_hist else []
     spread_percentile = _percentile_rank(spread_hist, spread_hist[-1]) if spread_hist else None
     prior_spread = round(spread_hist[0], 3) if spread_hist else None
     comparison_days = max(0, len(spread_hist) - 1)
+    spread_change = None
+    if spread is not None and prior_spread is not None:
+        spread_change = round(spread - prior_spread, 3)
     slope = "unknown"
     if spread_change is not None:
         slope = "steepening" if spread_change > 0.02 else "flattening" if spread_change < -0.02 else "stable"
-    movement = f"{'bull' if direction == 'falling' else 'bear' if direction == 'rising' else 'neutral'}_{slope}"
+    two_change = recent_change(two_hist, len(two_hist) - 1) if len(two_hist) > 1 else None
+    ten_change = recent_change(ten_hist, len(ten_hist) - 1) if len(ten_hist) > 1 else None
+    if two_change is not None and ten_change is not None:
+        if two_change < -0.01 and ten_change < -0.01:
+            driver = "bull"
+            movement_classification = "VERIFIED"
+        elif two_change > 0.01 and ten_change > 0.01:
+            driver = "bear"
+            movement_classification = "VERIFIED"
+        else:
+            driver = "mixed"
+            movement_classification = "VERIFIED"
+    else:
+        driver = "bull" if direction == "falling" else "bear" if direction == "rising" else "neutral"
+        movement_classification = "UNVERIFIED"
+    movement = f"{driver}_{slope}"
 
     real_yield = None
     real_source = "unknown"
@@ -130,6 +145,11 @@ def analyze(snapshot: Mapping[str, Any]) -> dict[str, Any]:
     if be10.missing or tips.missing:
         report.limitations.append("breakeven or TIPS series unavailable; term premium/MOVE/convexity not supplied")
     confidence = 0.30 + 0.35 * score + (0.20 if spread_hist else 0.0) + (0.15 if not be10.missing and not tips.missing else 0.0)
+    if movement_classification == "UNVERIFIED":
+        confidence -= 0.10
+    if credit == "unknown":
+        confidence -= 0.05
+    confidence = min(confidence, 0.90)
     report.confidence = round(max(0.0, min(1.0, confidence)), 2)
     report.extra["confidence_basis"] = [
         f"curve coverage {score:.0%}",
@@ -167,15 +187,16 @@ def analyze(snapshot: Mapping[str, Any]) -> dict[str, Any]:
         {
             "yield_curve": {
                 "shape": shape,
-                "current_spread": spread,
+                "current_10y_2y_spread_pct": spread,
+                "prior_10y_2y_spread_pct": prior_spread,
                 "10y_2y_spread": spread,
                 "10y_3m_spread": spread_3m,
-                "prior_spread_60d": prior_spread,
                 "comparison_days": comparison_days,
+                "spread_change_bps": None if spread_change is None else round(spread_change * 100, 1),
                 "direction": direction,
-                "slope_change_bps_60d": None if spread_change is None else round(spread_change * 100, 1),
                 "percentile": spread_percentile,
                 "movement": movement,
+                "movement_classification": movement_classification,
             },
             "real_yields": {"level": real_yield, "assessment": real_direction, "source": real_source},
             "inflation_expectations": {"assessment": inflation_expectations, "breakeven_10y": be10_value, "breakeven_5y": None if be5.missing else be5.number()},

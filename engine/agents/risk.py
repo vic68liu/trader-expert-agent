@@ -165,9 +165,21 @@ def analyze(
                             f"{first}/{second} correlation {value:.2f} exceeds {max_correlation:.2f}"
                         )
 
-    concentration = "high" if any(weight > max_position * 0.8 for weight in weights.values()) else "low"
-
     assumed = bool(portfolio.get("assumed"))
+    positions_present = isinstance(portfolio.get("positions"), list)
+    if assumed or not positions_present:
+        concentration = "unknown"
+        portfolio_data_status = "MISSING"
+    elif not weights or total_value == 0:
+        concentration = "unknown"
+        portfolio_data_status = "EMPTY"
+    elif drawdown is None or not returns_by_asset:
+        concentration = "high" if any(weight > max_position * 0.8 for weight in weights.values()) else "partial"
+        portfolio_data_status = "PARTIAL"
+    else:
+        concentration = "high" if any(weight > max_position * 0.8 for weight in weights.values()) else "low"
+        portfolio_data_status = "COMPLETE"
+
     sizing: dict[str, Any] = {
         "maximum_risk_per_trade": float(limits.get("risk_per_trade", 0.01)),
         "recommended_quantity": None,
@@ -179,7 +191,13 @@ def analyze(
     if isinstance(proposed_trade, Mapping):
         entry = proposed_trade.get("entry")
         stop = proposed_trade.get("stop_loss")
-        risk_pct = float(proposed_trade.get("risk_per_trade", limits.get("risk_per_trade", 0.01)))
+        max_risk_pct = float(limits.get("risk_per_trade", 0.01))
+        risk_pct = float(proposed_trade.get("risk_per_trade", max_risk_pct))
+        if risk_pct > max_risk_pct:
+            hard_breaches.append(
+                f"trade risk {risk_pct:.2%} exceeds maximum {max_risk_pct:.2%}"
+            )
+            risk_pct = max_risk_pct
         proposed_ticker = str(proposed_trade.get("ticker") or "")
         if isinstance(entry, (int, float)) and isinstance(stop, (int, float)):
             sized = position_size(capital, risk_pct, float(entry), float(stop))
@@ -196,7 +214,7 @@ def analyze(
                 recommended_quantity = min(risk_quantity, cap_quantity)
                 binding = "risk_budget" if risk_quantity <= cap_quantity else "position_cap"
             actual_risk = recommended_quantity * stop_distance
-            risk_budget = capital * risk_pct
+            risk_budget = capital * max_risk_pct
             sizing.update(
                 {
                     "recommended_quantity": round(recommended_quantity, 4),
@@ -207,7 +225,9 @@ def analyze(
                     "risk_amount": round(actual_risk, 2),
                     "actual_risk_pct": round(actual_risk / capital, 6),
                     "risk_per_trade": risk_pct,
+                    "maximum_risk_per_trade": max_risk_pct,
                     "risk_budget": round(risk_budget, 2),
+                    "risk_budget_basis": "capital * maximum_risk_per_trade",
                     "risk_budget_utilization": None if risk_budget == 0 else round(actual_risk / risk_budget, 4),
                     "binding_constraint": binding,
                     "entry": float(entry),
@@ -311,6 +331,7 @@ def analyze(
                 "capital": capital,
             },
             "concentration_risk": concentration,
+            "portfolio_data_status": portfolio_data_status,
             "correlation": correlations,
             "var_95": var,
             "expected_shortfall_95": es,

@@ -73,7 +73,7 @@
       "transform": "latest"
     },
     {
-      "field": "data.liquidity.dxy",
+      "field": "data.liquidity.usd_broad_index",
       "id": "DTWEXBGS",
       "unit": "index",
       "frequency": "daily",

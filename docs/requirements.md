@@ -55,6 +55,13 @@ IDs instead of renumbering.
 | FR-032 | Critical validation issues (e.g. implausible GDP, unverified instrument, missing portfolio, failed audit) are exposed as `critical_issues` and cannot be overridden by a high average data-quality score; output `critical_validation_status` and `decision_eligibility`. |
 | FR-033 | A deterministic Agent Quality Assurance (AQA) module verifies gate consistency, score arithmetic, risk arithmetic, report consistency and evidence/status integrity; `aqa` result is included and exposed via CLI. |
 | FR-034 | Gate states are unambiguous (`risk_gate`: PASS/RESTRICTED/BLOCKED/INSUFFICIENT_DATA); output raw and coverage-adjusted scores, dimension coverage, comparability status and separate confidence dimensions. |
+| FR-035 | `DTWEXBGS` is the **Nominal Broad U.S. Dollar Index**, not ICE DXY. Store it as `usd_broad_index` and label series/definition explicitly; do not call it DXY. |
+| FR-036 | Risk budget is `capital × maximum_risk_per_trade`; utilization is `risk_amount / risk_budget`, computed independently by AQA. The trade's chosen risk may be lower but never exceed the maximum. |
+| FR-037 | Bond spread fields must reconcile: `spread_change_bps = (current_spread − prior_spread) × 100`; bull/bear movement is verified from 2Y and 10Y changes, otherwise `UNVERIFIED`; confidence is evidence-based and capped. |
+| FR-038 | Report evidence completeness separately from structural completeness; `critical_issues`/eligibility must block decisions even when the average quality score is high. |
+| FR-039 | Liquidity components require current, previous, observation date and source; otherwise status is `INSUFFICIENT_DATA`. Percent changes alone do not establish full liquidity impact. |
+| FR-040 | AQA independently validates business rules: risk budget/utilization, bond spread reconciliation, USD series identity, concentration unknowns, critical consistency and Markdown/JSON/report sync—not by reusing the agent's own intermediate results. |
+| FR-041 | Unknown data is never reported as low risk: missing holdings/history ⇒ `unknown`, never `low`, `neutral` or `approved`. |
 
 ## 5. Memory, evaluation and reporting
 
@@ -101,6 +108,12 @@ IDs instead of renumbering.
 - Deterministic AQA validates gates, score and risk arithmetic and report consistency;
   both canonical runs return AQA PASS.
 - 129 tests pass; `evaluate` 11/11; schemas OK.
+- v1.2 independent validation: risk budget is `capital × max risk` (1% of ¥1M =
+  ¥10,000) and utilization is independent (¥1,800 risk = 18%, not 100%); AQA recomputes
+  it, reconciles the bond spread (current − prior = change; 54bps example), verifies the
+  broad-USD series identity, requires unknown concentration when holdings/history are
+  absent, and checks Markdown/JSON/report sync. DXY is renamed `usd_broad_index`
+  (DTWEXBGS is not ICE DXY). 138 tests pass.
 - DB `data/ftea.db` holds runs for 2026-12-18, each with its stored HTML page.
 - Local web UI (`python -m engine serve`) lets a user enter an instrument number and
   returns the same stored full page; example onboarded: 510300.

@@ -37,7 +37,7 @@ KEY_FIELDS = (
     "data_quality",
     "economic_regime",
     "liquidity_regime",
-    "dxy_trend",
+    "usd_broad_trend",
     "yield_curve",
     "real_yields",
     "duration_outlook",

@@ -132,14 +132,14 @@ def main() -> None:
                 "history": {"us_10y_yield": [round(4.55 - i * 0.005, 3) for i in range(40)]},
             },
             "liquidity": {
-                "dxy": metric(103.8, market_date, "Market data", "index", "daily"),
+                "usd_broad_index": metric(103.8, market_date, "Market data", "index", "daily"),
                 "fed_balance_sheet": metric(7.1e12, market_date, "Federal Reserve", "USD", "weekly"),
                 "reverse_repo": metric(3.2e11, market_date, "NY Fed", "USD", "daily"),
                 "treasury_general_account": metric(7.8e11, market_date, "US Treasury", "USD", "daily"),
                 "m2": metric(21.6e12, market_date, "FRED", "USD", "monthly"),
                 "history": {
                     "fed_balance_sheet": walk(rng, 6.9e12, 0.0012, 0.0004),
-                    "dxy": walk(rng, 106.0, -0.0009, 0.0015),
+                    "usd_broad_index": walk(rng, 106.0, -0.0009, 0.0015),
                     "reverse_repo": walk(rng, 4.2e11, -0.006, 0.004),
                     "treasury_general_account": walk(rng, 8.6e11, -0.002, 0.006),
                     "m2": walk(rng, 21.3e12, 0.0012, 0.0003),

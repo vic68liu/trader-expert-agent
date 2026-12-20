@@ -26,7 +26,7 @@ REQUIRED_PATHS = [
     "data.bonds.us_2y_yield",
     "data.bonds.us_10y_yield",
     "data.bonds.us_30y_yield",
-    "data.liquidity.dxy",
+    "data.liquidity.usd_broad_index",
     "data.liquidity.fed_balance_sheet",
     "data.equities",
     "data.commodities.gold",

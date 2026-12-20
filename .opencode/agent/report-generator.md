@@ -91,6 +91,7 @@ The report is an investment research document, not an execution instruction. All
 - **FR-024 / FR-025** — show audit dimensions (reproducibility/performance/robustness/approval), risk sizing/assumptions and that risk approval is not bullish.
 - **FR-027** — show structured conflicts with evidence, causality, unresolved uncertainty and decision impact; state "NO ACTIONABLE TRADE" when applicable.
 - **FR-028…FR-034** — show critical issues/eligibility, gate states, score comparability, confidence dimensions and the AQA check results; never present assumed capital as confirmed.
+- **FR-038 / FR-040** — show evidence completeness and AQA business-rule checks; Markdown, JSON and stored report statuses must match.
 - **FR-019** — presentation only: never change, omit or override the engine decision; include the human-approval disclaimer.
 
 Requirements and change rules: `docs/requirements.md`, `docs/traceability.md`.

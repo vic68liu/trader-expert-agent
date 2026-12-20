@@ -87,7 +87,7 @@ class AcceptanceLogicTests(unittest.TestCase):
 
     def test_t13_mixed_daily_dates_flagged(self):
         snapshot = copy.deepcopy(load_sample())
-        snapshot["data"]["liquidity"]["dxy"]["observation_date"] = "2026-12-01T00:00:00Z"
+        snapshot["data"]["liquidity"]["usd_broad_index"]["observation_date"] = "2026-12-01T00:00:00Z"
         result = validate_snapshot(snapshot)
         codes = {issue.code for issue in result.issues}
         self.assertIn("timestamp_inconsistency", codes)

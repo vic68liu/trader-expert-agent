@@ -38,6 +38,13 @@ Maps requirements (`docs/requirements.md`) to implementation, tests and artifact
 | FR-032 | `engine/scoring/decision.py`, `engine/validation.py` | `tests/test_acceptance_logic.py` |
 | FR-033 | `engine/aqa/aqa.py`, `engine/orchestration/pipeline.py` | `tests/test_aqa.py` |
 | FR-034 | `engine/scoring/decision.py`, `schemas/decision.schema.json` | `tests/test_decision.py` |
+| FR-035 | `engine/agents/liquidity.py`, `config/fred.example.json` | `tests/test_v12_reliability.py` |
+| FR-036 | `engine/agents/risk.py`, `engine/aqa/aqa.py` | `tests/test_v12_reliability.py`, `tests/test_aqa.py` |
+| FR-037 | `engine/agents/bond.py` | `tests/test_v12_reliability.py` |
+| FR-038 | `engine/validation.py`, `engine/scoring/decision.py` | `tests/test_v12_reliability.py` |
+| FR-039 | `engine/agents/liquidity.py` | `tests/test_v12_reliability.py` |
+| FR-040 | `engine/aqa/aqa.py` | `tests/test_aqa.py`, `tests/test_v12_reliability.py` |
+| FR-041 | `engine/agents/risk.py` | `tests/test_v12_reliability.py` |
 | FR-019 | `AGENTS.md`, agent prompts | report footers/disclaimers |
 | NFR-001 | stdlib runtime; optional `akshare`/`dev` extras | `pyproject.toml` |
 | NFR-002 | deterministic engine + fixtures | `tests/`, `data/samples/generate_sample.py` |

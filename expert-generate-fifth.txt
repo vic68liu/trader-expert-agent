@@ -1,0 +1,343 @@
+# **FTEA 最新报告评审**
+
+这版报告比上一版又前进了一步：**主要决策门禁已经正确阻止了交易，最终结论&#x20;**`INSUFFICIENT_DATA / NO ACTIONABLE TRADE`**&#x20;是合理的。**
+
+但我发现一个值得特别重视的新问题：**AQA（Agent Quality Assurance）显示 PASS，并不代表系统的计算和业务逻辑真的正确。** 目前 AQA 本身仍存在漏检，甚至把错误的风险预算计算验证成了正确。
+
+我的总体判断是：
+
+- **决策安全性：明显改善。**
+- **数据与证据质量：仍需修复。**
+- **计算正确性：尚未通过独立验证。**
+- **是否可以进入真实交易决策：不建议。**
+
+以下按优先级说明。评审依据是你刚上传的 FTEA-20261220-135408 报告。
+
+粘贴的 Markdown (1)(2).md
+
+
+
+## **1. P0：AQA 风险计算验证存在逻辑错误**
+
+这是本次我认为最重要的问题。
+
+报告中的风险参数：
+
+| 字段                        | 当前值        |
+| ------------------------- | ---------- |
+| 假设资金                      | $1,000,000 |
+| 单笔最大风险比例                  | 1%         |
+| 入场价                       | $2.22      |
+| 止损价                       | $2.17      |
+| 建议数量                      | 36,000     |
+| 名义金额                      | $79,920    |
+| 实际风险金额                    | $1,800     |
+| `risk_budget`             | $1,800     |
+| `risk_budget_utilization` | 100%       |
+
+这里的数学关系不一致。
+
+如果单笔最大风险比例是 1%，则：
+
+\\[ RiskBudget=1,000,000\times1\\%=\\$10,000 \\]
+
+实际风险金额：
+
+\\[ RiskAmount=36,000\times(2.22-2.17)=\\$1,800 \\]
+
+所以：
+
+\\[ Utilization=\frac{1,800}{10,000}=18\\% \\]
+
+但当前 AQA 检查结果是：
+
+```
+risk_arithmetic: PASS
+notional 79920.0 vs 79920.0
+risk 1800.0 vs 1800.0
+util 1.0 vs 1.0
+```
+
+问题在于：AQA 很可能使用了错误的 `risk_budget=1800` 作为自己的计算基准，因此它只是重复验证了上游结果，而不是独立验证业务规则。
+
+**建议修复：**
+
+- `risk_budget` 必须由 `capital × maximum_risk_per_trade` 独立计算。
+- `risk_amount` 必须由 `quantity × stop_distance` 独立计算。
+- `risk_budget_utilization` 必须由 `risk_amount / risk_budget` 独立计算。
+- AQA 不允许直接使用 Risk Agent 已计算的中间结果作为唯一验证依据。
+
+同时，报告已经正确标注资金是假设值、组合风险未知，因此风险决策应该继续保持 `INSUFFICIENT_DATA`。
+
+## **2. P0：债券收益率曲线存在计算不一致**
+
+报告给出：
+
+- 当前 10Y–2Y spread：0.18%
+- 60 天前 spread：-0.36%
+- 比较周期：56 天
+- `slope_change_bps_60d`：18 bps
+- movement：`bull_steepening`
+
+但按报告提供的前两个数值：
+
+\\[ 0.18\\%-(-0.36\\%)=0.54\\%=54bps \\]
+
+因此，`slope_change_bps_60d` 应该与 54 bps 对得上，而不是 18 bps。
+
+这意味着至少有一个字段的计算、单位或时间窗口不一致。
+
+建议将债券曲线数据拆分为：
+
+```
+{
+  "current_10y_2y_spread_pct": 0.18,
+  "prior_10y_2y_spread_pct": -0.36,
+  "comparison_days": 56,
+  "spread_change_bps": 54,
+  "movement": "steepening",
+  "movement_classification": "UNVERIFIED"
+}
+```
+
+另外，`bull_steepening` 不应该仅凭曲线变陡就自动得出。需要验证短端和长端收益率各自的变化方向及幅度。
+
+**建议把 Bond Agent 的 confidence 从 1.0 改为由证据完整性和计算验证结果决定。** 目前 100% 的置信度显然过于乐观。
+
+## **3. P0：美元指数的数据定义错误**
+
+报告将 `DTWEXBGS` 命名为 `DXY`，这是一个数据语义问题。
+
+FRED 对 `DTWEXBGS` 的正式名称是 **Nominal Broad U.S. Dollar Index**，它衡量美元相对于一篮子主要贸易伙伴货币的广义贸易加权表现，并不是 ICE 的经典美元指数 DXY。ICE 的 USDX/DXY 使用六种货币构成的篮子。
+
+[image](https://www.google.com/s2/favicons?domain=https://fred.stlouisfed.org\&sz=32)
+
+FRED+2
+
+
+
+建议二选一：
+
+- 如果你想分析广义美元强弱：保留 FRED 数据，将字段改成 `usd_broad_index`。
+- 如果你想分析市场通常所说的 DXY：使用 ICE DXY 对应的数据源，不要把 `DTWEXBGS` 当作 DXY。
+
+这会影响 Liquidity Agent 的数据解释、历史回测以及不同报告之间的可比性。
+
+## **4. P0：风险 Agent 仍然存在未经证实的组合判断**
+
+报告里有以下组合：
+
+```
+{
+  "portfolio_risk": "unknown",
+  "concentration_risk": "low",
+  "total_value": 0,
+  "capital": 1000000,
+  "portfolio_assumed": true
+}
+```
+
+如果没有用户真实持仓、资产分布和组合历史，就不能判断集中度是 low。
+
+建议改成：
+
+```
+{
+  "portfolio_risk": "unknown",
+  "concentration_risk": "unknown",
+  "portfolio_data_status": "MISSING",
+  "max_drawdown": null,
+  "var_95": null,
+  "expected_shortfall_95": null,
+  "risk_decision": "INSUFFICIENT_DATA"
+}
+```
+
+这里还有一个原则需要明确：
+
+**没有数据不等于低风险。**
+
+所有未知风险都应该保持 `unknown`，不能由 Agent 自动填充为 `low`、`neutral` 或 `approved`。
+
+## **5. P1：数据质量评分仍然过于乐观**
+
+报告给出的：
+
+- Completeness：1.0
+- Quality score：0.9383
+- Freshness：0.8333
+
+但同一份报告同时指出：
+
+- DXY 数据已经过期。
+- Oil 数据已经过期。
+- 多个日频数据时间跨度达到 7 天。
+- GDP 数据被判定为异常。
+- M2 缺少历史数据。
+- Equity 缺少估值和基本面。
+- Portfolio 缺少真实持仓及历史数据。
+
+这里不一定意味着质量评分的算术错误，而是评分体系缺少**关键数据缺失的惩罚机制**。
+
+建议把质量分成两个层次：
+
+| 维度                      | 含义          |
+| ----------------------- | ----------- |
+| Structural completeness | 数据字段是否存在    |
+| Evidence completeness   | 是否有足够证据支持分析 |
+| Freshness               | 数据是否过期      |
+| Source validity         | 数据源是否正确     |
+| Calculation validity    | 计算是否正确      |
+| Decision eligibility    | 是否允许进入交易决策  |
+
+例如：
+
+```
+{
+  "structural_completeness": 1.0,
+  "evidence_completeness": 0.45,
+  "freshness": 0.83,
+  "source_validity": 0.85,
+  "calculation_validity": 0.70,
+  "critical_validation_status": "FAIL",
+  "decision_eligibility": "BLOCKED"
+}
+```
+
+上面数值只是字段设计示例，不是对当前数据重新计算的评分。
+
+关键是：**不能让高平均分覆盖关键数据的失败状态。**
+
+## **6. P1：Liquidity Agent 还没有完全解决数据追溯问题**
+
+这次已经有明显进步：
+
+- Fed Balance Sheet 有当前值和前值。
+- DXY 有当前值和前值。
+- M2 有当前值。
+- M2 缺少历史数据时被标记为 `MISSING_HISTORY`。
+
+但 RRP 和 TGA 的 `observation_date` 仍然是 null，却被标记为 `calculation_status: OK`。
+
+建议增加严格规则：
+
+```
+def validate_component(component):    required = [        "current_value",        "previous_value",        "observation_date",        "source"    ]    for field in required:        if component.get(field) is None:            return "INSUFFICIENT_DATA"    return "OK"
+```
+
+实际实现还应该验证数据类型、单位、时间顺序、历史值是否来自同一序列。
+
+另外，RRP 上升和 TGA 下降可以作为流动性分析的输入，但不能仅凭两个百分比变化就得出完整的市场流动性结论。
+
+## **7. P1：AQA 自身还需要升级**
+
+报告中的 AQA 结构化结果为 PASS，但 Markdown 报告的第 17 节显示 `Status: n/a`，而输出数据中 `aqa` 又是空对象 `{}`。
+
+这是报告生成链路的状态同步问题。
+
+粘贴的 Markdown (1)(2).md
+
+
+
+更重要的是，目前 AQA 的检查虽然覆盖了：
+
+- Gate consistency
+- Risk arithmetic
+- Score arithmetic
+- Equity score null
+- Audit failure propagation
+- Report decision consistency
+- Evidence presence
+
+但它没有充分检查：
+
+- 风险预算的业务定义是否正确。
+- Bond spread 变化是否与历史数据一致。
+- 数据源名称与字段含义是否匹配。
+- 未知组合持仓是否被错误标记为低集中度。
+- 数据质量分是否与关键问题相矛盾。
+- Markdown、JSON 和 AQA 输出是否完全一致。
+
+我的建议是把 AQA 从简单的结果校验升级为独立的业务规则验证层。
+
+## **8. 下一版本应该做什么？**
+
+我建议将下一版本定义为：
+
+
+
+Recommended
+
+**FTEA v1.2 — Independent Validation & Reliability**
+
+
+
+不要继续增加 Agent，也不要继续增加市场指标。先修复计算和验证机制。
+
+| 优先级 | 任务                      | 验收标准                   |
+| --- | ----------------------- | ---------------------- |
+| P0  | 修复 Risk Budget          | 1% 风险预算必须正确计算为 $10,000 |
+| P0  | 修复 AQA 独立计算             | 不依赖 Agent 的错误中间结果      |
+| P0  | 修复 Bond Spread          | 54 bps 与报告变化值一致        |
+| P0  | 修复 DXY 数据定义             | 区分广义美元指数与 ICE DXY      |
+| P0  | 修复 Portfolio Risk       | 缺少持仓数据时不允许判断 low       |
+| P1  | 修复 Liquidity provenance | 每个组件都有时间、来源和历史数据       |
+| P1  | 修复 Data Quality         | 关键数据失败必须阻断决策           |
+| P1  | 修复 AQA 报告同步             | JSON、Markdown 状态完全一致   |
+| P1  | 校准 Agent Confidence     | 置信度必须有明确证据依据           |
+
+### **建议增加的自动化测试**
+
+至少先实现以下测试：
+
+```
+test_risk_budget_calculation
+test_risk_budget_utilization
+test_risk_quantity_calculation
+test_missing_portfolio_blocks_approval
+test_concentration_unknown_without_holdings
+
+test_bond_spread_change
+test_bond_movement_classification
+test_dxy_series_identity
+test_liquidity_observation_timestamp
+test_liquidity_missing_history
+
+test_data_quality_critical_failure
+test_aqa_independent_calculation
+test_aqa_markdown_json_consistency
+test_failed_audit_blocks_trade
+test_insufficient_equity_blocks_asset_recommendation
+```
+
+## **9. 最终评价**
+
+## **FTEA 当前成熟度评估**
+
+决策门禁
+
+Good progress
+
+数据质量
+
+Needs improvement
+
+计算正确性
+
+Not validated
+
+AQA 独立性
+
+Not sufficient
+
+实盘交易准备度
+
+Not ready
+
+**当前建议：继续 WAIT，不允许生成可执行交易指令。**
+
+我认为你的项目已经从“多个 Agent 生成市场观点”逐渐进入真正有价值的阶段：构建一个能够识别错误、拒绝不可靠信号、保留证据并约束交易决策的系统。
+
+这比增加更多智能 Agent 更重要。
+
+**下一步我建议直接做一件事：** 我可以把上述问题整理成一份完整的 OpenCode 开发任务，包含代码修改范围、JSON Schema、Python 验证器、15 个测试用例、回归测试和验收标准，让 OpenCode 按 P0 → P1 顺序修改现有 FTEA 工程。

@@ -310,8 +310,10 @@ def run_decision(
         critical_issues.append("MACRO_GDP_SERIES_IMPLAUSIBLE")
     if (reports.get("equity") or {}).get("status") == "insufficient_data":
         critical_issues.append("EQUITY_EVIDENCE_INSUFFICIENT")
-    if risk_gate == "INSUFFICIENT_DATA":
+    if (reports.get("risk") or {}).get("portfolio_data_status") == "MISSING":
         critical_issues.append("RISK_PORTFOLIO_DATA_MISSING")
+    elif (reports.get("risk") or {}).get("portfolio_data_status") == "PARTIAL" and "RISK_PORTFOLIO_HISTORY_MISSING" not in critical_issues:
+        critical_issues.append("RISK_PORTFOLIO_HISTORY_MISSING")
     if audit_gate == "FAIL":
         critical_issues.append("STRATEGY_AUDIT_FAILED")
     critical_validation_status = "FAIL" if critical_issues else "PASS"
@@ -321,6 +323,16 @@ def run_decision(
         decision_eligibility = "RESTRICTED"
     else:
         decision_eligibility = "FULL"
+    evidence_checks = {
+        "macro_gdp_valid": (reports.get("macro") or {}).get("gdp_check") != "implausible",
+        "liquidity_components_complete": not (reports.get("liquidity") or {}).get("missing_components"),
+        "bond_inputs_complete": not any("breakeven or TIPS" in item for item in (reports.get("bond") or {}).get("limitations", [])),
+        "equity_evidence": (reports.get("equity") or {}).get("status") == "completed",
+        "technical_evidence": (reports.get("technical") or {}).get("status") == "completed",
+        "portfolio_data": (reports.get("risk") or {}).get("portfolio_data_status") == "COMPLETE",
+        "strategy_evidence": (reports.get("auditor") or {}).get("performance_audit") == "PASS",
+    }
+    evidence_completeness = sum(1 for value in evidence_checks.values() if value) / len(evidence_checks)
     candidate = _classify(weighted, thresholds)
     conflicts = _conflicts(scores, reports, candidate)
 
@@ -447,6 +459,8 @@ def run_decision(
         "dimension_coverage": round(dimension_coverage, 3),
         "score_comparability_status": comparability,
         "critical_issues": critical_issues,
+        "evidence_completeness": round(evidence_completeness, 3),
+        "evidence_checks": evidence_checks,
         "critical_validation_status": critical_validation_status,
         "decision_eligibility": decision_eligibility,
         "overall_data_quality_score": round(validation.quality_score, 4),
