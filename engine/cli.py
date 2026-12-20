@@ -328,6 +328,8 @@ def cmd_fetch_prices(args: argparse.Namespace) -> int:
         for ticker in args.ticker:
             if args.provider == "yahoo":
                 price_history[ticker] = connector.price_history(ticker, args.range, args.interval)
+            elif args.provider == "akshare":
+                price_history[ticker] = connector.price_history(ticker, args.start, args.end)
             else:
                 price_history[ticker] = connector.price_history(ticker)
     except ProviderError as exc:
@@ -341,6 +343,57 @@ def cmd_fetch_prices(args: argparse.Namespace) -> int:
     )
     target = write_snapshot(snapshot, args.out)
     print(f"wrote {target} ({len(price_history)} series)")
+    return 0
+
+
+def cmd_fetch_snapshot(args: argparse.Namespace) -> int:
+    config = _read_json(args.fred_config) if args.fred_config else {}
+    entries: list[dict] = []
+    history: dict[str, dict[str, list[float]]] = {}
+    try:
+        if args.fred_config:
+            fred = FredConnector(api_key=args.api_key)
+            entries = fred.collect(config.get("series", []))
+            for spec in config.get("history", []) or []:
+                section = str(spec.get("section") or "liquidity")
+                key = spec.get("key")
+                series_id = spec.get("id")
+                if not key or not series_id:
+                    raise ProviderError("each FRED history item requires 'key' and 'id'")
+                history.setdefault(section, {})[key] = fred.history(series_id, int(spec.get("limit", 60)))
+
+        price_history: dict[str, list[dict]] = {}
+        if args.price_provider and args.price_provider != "none":
+            provider = get_price_provider(args.price_provider)
+            for ticker in args.ticker or []:
+                if args.price_provider == "yahoo":
+                    price_history[ticker] = provider.price_history(ticker, args.range, args.interval)
+                elif args.price_provider == "akshare":
+                    price_history[ticker] = provider.price_history(ticker, args.start, args.end)
+                else:
+                    price_history[ticker] = provider.price_history(ticker)
+    except ProviderError as exc:
+        print(f"fetch-snapshot error: {exc}", file=sys.stderr)
+        return 1
+
+    snapshot = build_snapshot(
+        metrics=entries,
+        history=history or None,
+        price_history=price_history or None,
+        timestamp=args.timestamp or config.get("timestamp"),
+        dataset_id=args.dataset_id or config.get("dataset_id"),
+        market=config.get("market", "GLOBAL"),
+        metadata={
+            "provider": "fetch-snapshot",
+            "currency": config.get("currency", "USD"),
+            "data_quality": "pending",
+        },
+    )
+    target = write_snapshot(snapshot, args.out)
+    print(
+        f"wrote {target} ({len(entries)} metrics, {sum(len(v) for v in history.values())} history series, "
+        f"{len(price_history)} price series)"
+    )
     return 0
 
 
@@ -449,14 +502,32 @@ def build_parser() -> argparse.ArgumentParser:
     fred.set_defaults(func=cmd_fetch_fred)
 
     fetch_prices = subparsers.add_parser("fetch-prices", help="fetch price history from a market provider")
-    fetch_prices.add_argument("--provider", choices=["yahoo", "stooq"], default="yahoo")
+    fetch_prices.add_argument("--provider", choices=["yahoo", "stooq", "akshare"], default="yahoo")
     fetch_prices.add_argument("--ticker", action="append", required=True)
     fetch_prices.add_argument("--range", default="2y")
     fetch_prices.add_argument("--interval", default="1d")
+    fetch_prices.add_argument("--start", help="AkShare start date (YYYYMMDD or YYYY-MM-DD)")
+    fetch_prices.add_argument("--end", help="AkShare end date (YYYYMMDD or YYYY-MM-DD)")
     fetch_prices.add_argument("--timestamp")
     fetch_prices.add_argument("--dataset-id")
     fetch_prices.add_argument("--out", required=True)
     fetch_prices.set_defaults(func=cmd_fetch_prices)
+
+    fetch_snapshot = subparsers.add_parser(
+        "fetch-snapshot", help="build a snapshot from FRED metrics/history plus prices in one step"
+    )
+    fetch_snapshot.add_argument("--fred-config", help="FRED config with series + history")
+    fetch_snapshot.add_argument("--api-key", help="defaults to FRED_API_KEY")
+    fetch_snapshot.add_argument("--price-provider", choices=["akshare", "yahoo", "stooq", "none"], default="akshare")
+    fetch_snapshot.add_argument("--ticker", action="append", help="price ticker (repeatable)")
+    fetch_snapshot.add_argument("--start")
+    fetch_snapshot.add_argument("--end")
+    fetch_snapshot.add_argument("--range", default="2y")
+    fetch_snapshot.add_argument("--interval", default="1d")
+    fetch_snapshot.add_argument("--timestamp")
+    fetch_snapshot.add_argument("--dataset-id")
+    fetch_snapshot.add_argument("--out", required=True)
+    fetch_snapshot.set_defaults(func=cmd_fetch_snapshot)
 
     tga = subparsers.add_parser("fetch-tga", help="fetch the US Treasury General Account balance")
     tga.add_argument("--out", required=True)

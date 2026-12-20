@@ -1,6 +1,6 @@
 import unittest
 
-from engine.providers import ProviderError, get_price_provider
+from engine.providers import AkShareConnector, ProviderError, get_price_provider
 from engine.providers.market import StooqConnector, YahooFinanceConnector
 
 
@@ -64,10 +64,55 @@ class StooqTests(unittest.TestCase):
             connector.price_history("spy.us")
 
 
+class FakeFrame:
+    def __init__(self, rows):
+        self._rows = rows
+
+    def iterrows(self):
+        return iter(list(enumerate(self._rows)))
+
+
+class FakeAkShare:
+    def __init__(self, rows, *, etf=True):
+        self.rows = rows
+        if etf:
+            self.fund_etf_hist_em = self._fetch
+
+    def _fetch(self, **kwargs):
+        return FakeFrame(self.rows)
+
+
+class AkShareTests(unittest.TestCase):
+    def test_etf_history(self):
+        rows = [
+            {"日期": "20261217", "开盘": 2.25, "收盘": 2.27, "最高": 2.28, "最低": 2.24, "成交量": 1000},
+            {"日期": "2026-12-18", "开盘": 2.27, "收盘": 2.291, "最高": 2.30, "最低": 2.26, "成交量": 1200},
+        ]
+        connector = AkShareConnector(module=FakeAkShare(rows))
+        bars = connector.price_history("159659", "20230425", "20261218")
+        self.assertEqual(len(bars), 2)
+        self.assertEqual(bars[0]["date"], "2026-12-17")
+        self.assertEqual(bars[-1]["date"], "2026-12-18")
+        self.assertEqual(bars[-1]["close"], 2.291)
+
+    def test_stock_fallback(self):
+        rows = [{"Date": "2026-12-18", "Open": 1.0, "Close": 1.1, "High": 1.2, "Low": 0.9, "Volume": 10}]
+        connector = AkShareConnector(module=FakeAkShare(rows, etf=False))
+        connector._module.stock_zh_a_hist = connector._module._fetch
+        bars = connector.price_history("600000")
+        self.assertEqual(bars[0]["close"], 1.1)
+
+    def test_no_supported_function(self):
+        connector = AkShareConnector(module=FakeAkShare([], etf=False))
+        with self.assertRaises(ProviderError):
+            connector.price_history("159659")
+
+
 class ProviderRegistryTests(unittest.TestCase):
     def test_known_provider(self):
         self.assertIsInstance(get_price_provider("yahoo"), YahooFinanceConnector)
         self.assertIsInstance(get_price_provider("stooq"), StooqConnector)
+        self.assertIsInstance(get_price_provider("akshare"), AkShareConnector)
 
     def test_unknown_provider(self):
         with self.assertRaises(ProviderError):

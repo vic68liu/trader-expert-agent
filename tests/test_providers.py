@@ -113,6 +113,11 @@ class FredTests(unittest.TestCase):
         with self.assertRaises(ProviderError):
             connector.metric("X", "data.macro.x")
 
+    def test_history_is_ascending(self):
+        connector = FredConnector(api_key="test", fetcher=fred_fetcher)
+        values = connector.history("X", 5)
+        self.assertEqual(values, [106.0, 107.0, 108.0, 109.0, 110.0])
+
     def test_collect(self):
         connector = FredConnector(api_key="test", fetcher=fred_fetcher)
         entries = connector.collect(
@@ -140,6 +145,16 @@ class TreasuryTests(unittest.TestCase):
         connector = TreasuryConnector(fetcher=lambda url, params: {"data": []})
         with self.assertRaises(ProviderError):
             connector.collect()
+
+
+class BuilderHistoryTests(unittest.TestCase):
+    def test_attaches_history(self):
+        snapshot = build_snapshot(
+            history={"liquidity": {"dxy": [100, 101.5, 103]}, "bonds": {"us_10y_yield": [4.1, 4.2]}},
+            timestamp="2026-12-18T21:00:00Z",
+        )
+        self.assertEqual(snapshot["data"]["liquidity"]["history"]["dxy"], [100.0, 101.5, 103.0])
+        self.assertEqual(snapshot["data"]["bonds"]["history"]["us_10y_yield"], [4.1, 4.2])
 
 
 class BuilderValidationTests(unittest.TestCase):

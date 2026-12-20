@@ -53,6 +53,10 @@ class FredConnector:
         parsed.reverse()
         return parsed
 
+    def history(self, series_id: str, limit: int = 60) -> list[float]:
+        """Ascending numeric history (oldest first) for volatility/trend inputs."""
+        return [value for _, value in self.observations(series_id, limit)]
+
     def metric(
         self,
         series_id: str,

@@ -74,7 +74,8 @@ python -m engine ledger backfill --snapshot-dir archive/ --ledger data/ledger
 python -m engine import metrics.csv --price SPY=spy.csv --out snapshot.json
 python -m engine fetch-fred --config config/fred.example.json --out snapshot.json
 python -m engine fetch-tga --out tga.json
-python -m engine fetch-prices --provider yahoo --ticker SPY --out prices.json
+python -m engine fetch-prices --provider akshare --ticker 159659 --out prices.json
+python -m engine fetch-snapshot --fred-config config/fred.example.json --price-provider akshare --ticker 159659 --out snapshot.json
 python -m engine evaluate
 python -m engine dashboard --result reports/demo_result.json --out reports/dashboard.html
 python -m engine narrate --result reports/demo_result.json --out reports/narrative.md

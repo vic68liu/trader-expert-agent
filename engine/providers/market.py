@@ -7,6 +7,7 @@ import io
 from datetime import datetime, timezone
 from typing import Any, Callable, Mapping
 
+from .akshare import AkShareConnector
 from .http import fetch_json, fetch_text
 from .models import ProviderError
 
@@ -85,7 +86,7 @@ class StooqConnector:
         return bars
 
 
-PROVIDERS = {"yahoo": YahooFinanceConnector, "stooq": StooqConnector}
+PROVIDERS = {"yahoo": YahooFinanceConnector, "stooq": StooqConnector, "akshare": AkShareConnector}
 
 
 def get_price_provider(name: str) -> Any:

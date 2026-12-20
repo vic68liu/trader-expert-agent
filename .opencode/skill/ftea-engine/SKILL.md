@@ -45,9 +45,13 @@ python data/samples/generate_sample.py   # regenerate deterministic fixtures
 python -m engine import metrics.csv --price SPY=spy.csv --out snapshot.json
 python -m engine fetch-fred --config config/fred.example.json --out snapshot.json   # needs FRED_API_KEY
 python -m engine fetch-tga --out tga.json
-python -m engine fetch-prices --provider yahoo --ticker SPY --out prices.json
+python -m engine fetch-prices --provider akshare --ticker 159659 --out prices.json
+python -m engine fetch-snapshot --fred-config config/fred.example.json --price-provider akshare --ticker 159659 --out snapshot.json
 python scripts/validate_schemas.py
 ```
+
+`fetch-snapshot` combines FRED metrics, FRED `history` arrays and price history in one
+snapshot. AkShare is optional: `pip install -e ".[akshare]"`.
 
 ## Ledger
 

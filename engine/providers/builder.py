@@ -38,6 +38,7 @@ def build_snapshot(
     metrics: Iterable[Any] | None = None,
     price_history: Mapping[str, list[dict[str, Any]]] | None = None,
     equities: list[dict[str, Any]] | None = None,
+    history: Mapping[str, Mapping[str, Iterable[float]]] | None = None,
     timestamp: Any | None = None,
     dataset_id: str | None = None,
     market: str = "GLOBAL",
@@ -52,6 +53,14 @@ def build_snapshot(
         section = parts[0]
         name = ".".join(parts[1:])
         data[section][name] = entry["metric"]
+
+    if history:
+        for section, series_map in history.items():
+            data.setdefault(section, {})
+            existing = data[section].get("history") if isinstance(data[section], dict) else None
+            merged = dict(existing) if isinstance(existing, Mapping) else {}
+            merged.update({key: [float(value) for value in values] for key, values in series_map.items()})
+            data[section]["history"] = merged
 
     if price_history:
         for ticker, bars in price_history.items():

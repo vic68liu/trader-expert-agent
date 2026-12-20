@@ -109,16 +109,26 @@ python -m engine fetch-fred --config config/fred.example.json --out snapshot.jso
 # US Treasury General Account (no key required)
 python -m engine fetch-tga --out tga.json
 
-# Price history from a market provider (Yahoo Finance or Stooq)
+# Price history from a market provider (Yahoo, Stooq or AkShare)
 python -m engine fetch-prices --provider yahoo --ticker SPY --ticker QQQ --out prices.json
 python -m engine fetch-prices --provider stooq --ticker spy.us --out prices.json
+python -m engine fetch-prices --provider akshare --ticker 159659 --start 20230425 --out prices.json
+
+# One command: FRED metrics + FRED history + prices
+python -m engine fetch-snapshot --fred-config config/fred.example.json \
+    --price-provider akshare --ticker 159659 --start 20230425 --end 20261218 \
+    --out snapshot.json
 ```
+
+`config/fred.example.json` already requests CPI/GDP/unemployment/Fed/2Y/10Y/30Y,
+HY credit spread, breakeven, VIX, DXY, USDCNY, M2 and oil, plus `history` series
+(Fed balance sheet, TGA, RRP, DXY, 10Y) that populate `data.<section>.history`.
 
 - `engine/providers/csv_json.py` — long-format metrics and OHLCV price CSVs.
 - `engine/providers/fred.py` — `latest` / `change` / `yoy` transforms.
 - `engine/providers/treasury.py` — Fiscal Data TGA balance.
 - `engine/providers/market.py` — Yahoo Finance and Stooq price history.
-- `engine/providers/akshare.py` — optional China market prices (`pip install akshare`).
+- `engine/providers/akshare.py` — China ETF/A-share prices (`pip install -e ".[akshare]"`).
 - `engine/providers/builder.py` — merges metrics and price history into a snapshot.
 
 Provider network calls are injectable (`fetcher=`), so the connectors are unit-tested
