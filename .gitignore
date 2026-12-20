@@ -1,6 +1,7 @@
 # Generated reports (output, not source)
 reports/**/*.md
 reports/**/*.json
+reports/**/*.html
 !reports/.gitkeep
 
 # Raw / licensed market data (curated samples are tracked)

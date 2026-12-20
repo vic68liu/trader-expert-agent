@@ -16,7 +16,9 @@ from .ledger import (
     evaluate_recommendations,
     performance_summary,
 )
+from .narrative import build_prompt, narrate
 from .orchestration.pipeline import run_from_files
+from .orchestration.scheduler import run_cycle, run_loop
 from .providers import (
     FredConnector,
     ProviderError,
@@ -28,6 +30,7 @@ from .providers import (
     write_snapshot,
 )
 from .providers.csv_json import metrics_from_records
+from .reporting.dashboard import write_dashboard
 from .validation import validate_snapshot
 
 SAMPLE_DIR = Path("data") / "samples"
@@ -69,6 +72,9 @@ def cmd_analyze(args: argparse.Namespace) -> int:
         _write(result["markdown"], args.out)
     if args.json:
         _write(json.dumps(result, indent=2, default=str), args.json)
+    if args.dashboard:
+        target = write_dashboard(result, args.dashboard)
+        print(f"wrote {target}")
     return 0
 
 
@@ -224,6 +230,62 @@ def cmd_fetch_tga(args: argparse.Namespace) -> int:
     return 0
 
 
+def _load_result(args: argparse.Namespace) -> dict:
+    if getattr(args, "result", None):
+        return _read_json(args.result)
+    return run_from_files(args.snapshot, args.portfolio, args.trade, args.config)
+
+
+def cmd_dashboard(args: argparse.Namespace) -> int:
+    result = _load_result(args)
+    target = write_dashboard(result, args.out, args.title)
+    print(f"wrote {target}")
+    return 0
+
+
+def cmd_narrate(args: argparse.Namespace) -> int:
+    result = _load_result(args)
+    if args.prompt_only:
+        print(build_prompt(result))
+        return 0
+    narrative = narrate(result)
+    if args.json:
+        print(json.dumps(narrative, indent=2))
+    elif args.out:
+        _write(narrative["narrative"], args.out)
+    else:
+        print(narrative["narrative"])
+    return 0
+
+
+def cmd_schedule(args: argparse.Namespace) -> int:
+    def cycle() -> dict:
+        snapshot = _read_json(args.snapshot)
+        portfolio = _read_json(args.portfolio) if args.portfolio else None
+        trade = _read_json(args.trade) if args.trade else None
+        prices = _prices_from_snapshot(snapshot) if args.evaluate else None
+        return run_cycle(
+            snapshot,
+            portfolio,
+            trade,
+            load_config(args.config),
+            ledger_dir=args.ledger,
+            report_dir=args.reports,
+            evaluate_prices=prices,
+        )
+
+    def report(summary: dict) -> None:
+        print(
+            f"cycle decision={summary['decision']} regime={summary['market_regime']} "
+            f"report={summary['report_path']} recs={len(summary['recommendations'])} "
+            f"evaluated={len(summary['evaluated'])}"
+        )
+
+    iterations = None if args.iterations == 0 else args.iterations
+    run_loop(cycle, interval_seconds=args.interval, iterations=iterations, on_cycle=report)
+    return 0
+
+
 def cmd_evaluate(args: argparse.Namespace) -> int:
     summary = run_evaluation(args.scenario or None)
     if args.json:
@@ -259,6 +321,7 @@ def build_parser() -> argparse.ArgumentParser:
     analyze.add_argument("--config")
     analyze.add_argument("--out", help="write the Markdown report to this path")
     analyze.add_argument("--json", help="write the full JSON result to this path")
+    analyze.add_argument("--dashboard", help="write the HTML dashboard to this path")
     analyze.add_argument("--verbose", action="store_true")
     analyze.set_defaults(func=cmd_analyze)
 
@@ -317,6 +380,39 @@ def build_parser() -> argparse.ArgumentParser:
     tga.add_argument("--timestamp")
     tga.add_argument("--dataset-id")
     tga.set_defaults(func=cmd_fetch_tga)
+
+    dashboard = subparsers.add_parser("dashboard", help="render an HTML dashboard from a result or snapshot")
+    dashboard.add_argument("--result", help="JSON result from 'analyze --json'")
+    dashboard.add_argument("snapshot", nargs="?")
+    dashboard.add_argument("--portfolio")
+    dashboard.add_argument("--trade")
+    dashboard.add_argument("--config")
+    dashboard.add_argument("--out", default=str(Path("reports") / "dashboard.html"))
+    dashboard.add_argument("--title", default="FTEA Market Dashboard")
+    dashboard.set_defaults(func=cmd_dashboard)
+
+    narrate_cmd = subparsers.add_parser("narrate", help="produce a guardrailed narrative of the decision")
+    narrate_cmd.add_argument("--result", help="JSON result from 'analyze --json'")
+    narrate_cmd.add_argument("snapshot", nargs="?")
+    narrate_cmd.add_argument("--portfolio")
+    narrate_cmd.add_argument("--trade")
+    narrate_cmd.add_argument("--config")
+    narrate_cmd.add_argument("--out")
+    narrate_cmd.add_argument("--json", action="store_true")
+    narrate_cmd.add_argument("--prompt-only", action="store_true", help="print the LLM prompt instead")
+    narrate_cmd.set_defaults(func=cmd_narrate)
+
+    schedule = subparsers.add_parser("schedule", help="run analysis cycles on an interval")
+    schedule.add_argument("snapshot")
+    schedule.add_argument("--portfolio")
+    schedule.add_argument("--trade")
+    schedule.add_argument("--config")
+    schedule.add_argument("--ledger", default=str(Path("data") / "ledger"))
+    schedule.add_argument("--reports", default=str(Path("reports") / "scheduled"))
+    schedule.add_argument("--interval", type=float, default=3600.0)
+    schedule.add_argument("--iterations", type=int, default=1, help="0 means run forever")
+    schedule.add_argument("--evaluate", action="store_true", help="also mark open recommendations to market")
+    schedule.set_defaults(func=cmd_schedule)
 
     evaluate = subparsers.add_parser("evaluate", help="run the agent evaluation acceptance scenarios")
     evaluate.add_argument("--scenario", action="append", help="run only these scenarios (repeatable)")

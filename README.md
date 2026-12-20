@@ -129,6 +129,26 @@ incorrect trading signal, a market shock, insufficient evidence, a risk veto, no
 hindsight in the ledger, and reproducibility. The command exits non-zero if any
 scenario fails.
 
+### Dashboard, narrative and scheduling
+
+```bash
+# static HTML dashboard (also via: analyze ... --dashboard reports/dashboard.html)
+python -m engine dashboard --result reports/demo_result.json --out reports/dashboard.html
+
+# guardrailed narrative (deterministic, or feed the prompt to an LLM)
+python -m engine narrate --result reports/demo_result.json --out reports/narrative.md
+python -m engine narrate --result reports/demo_result.json --prompt-only
+
+# run scheduled cycles: writes a report + ledger entries each cycle
+python -m engine schedule data/samples/market_snapshot_sample.json \
+    --portfolio data/samples/portfolio_sample.json \
+    --ledger data/ledger --reports reports/scheduled \
+    --interval 3600 --iterations 1 --evaluate
+```
+
+The narrative guardrail rejects any text that drops or contradicts the engine
+decision, so an LLM can write prose but cannot change the recommendation.
+
 ### Engine layout
 
 | Path | Purpose |
@@ -145,7 +165,10 @@ scenario fails.
 | `engine/ledger/` | Append-only recommendation ledger + outcome evaluation |
 | `engine/providers/` | CSV/JSON importer, FRED, US Treasury TGA, optional AkShare |
 | `engine/evaluation/` | Acceptance-scenario harness (correctness, gates, reproducibility) |
-| `engine/cli.py` | `validate`, `analyze`, `demo`, `ledger`, `import`, `fetch-fred`, `fetch-tga`, `evaluate`, `version` |
+| `engine/narrative/` | Guardrailed narrative (deterministic or external LLM) |
+| `engine/reporting/dashboard.py` | Static HTML monitoring dashboard |
+| `engine/orchestration/scheduler.py` | Scheduled analysis cycles |
+| `engine/cli.py` | `validate`, `analyze`, `demo`, `ledger`, `import`, `fetch-fred`, `fetch-tga`, `evaluate`, `dashboard`, `narrate`, `schedule`, `version` |
 | `config/` | Scoring weights/thresholds and risk/data limits |
 | `data/samples/` | Deterministic fixtures + `generate_sample.py` |
 | `tests/` | 40+ unit and integration tests |
@@ -169,15 +192,18 @@ Delivered:
 - Nine opencode agents (prompt layer) + skill + orchestration docs.
 - Data contracts (`schemas/`) shared by agents and engine.
 - Working Python engine: validation, indicators, portfolio risk, backtesting, rule-based specialists, decision engine, reporting, CLI.
-- Deterministic sample data and a 40-test suite.
+- Provider connectors (CSV/JSON, FRED, US Treasury TGA, optional AkShare).
+- Append-only recommendation ledger + performance evaluation.
+- Acceptance-scenario evaluation harness.
+- HTML dashboard, guardrailed narrative layer and scheduled cycles.
+- Deterministic sample data and a 77-test suite.
 
 Next milestones:
 
-1. Provider connectors (FRED, US Treasury, AkShare, market-data APIs), kept independent of agents.
-2. Recommendation ledger + performance evaluation over time (win rate, profit factor, Sharpe, Sortino, drawdown).
-3. LLM-backed agents that consume the engine outputs for narrative reasoning, with the engine as a guardrail.
-4. Automated scheduling and a monitoring dashboard.
-5. An agent evaluation framework checking correctness, reproducibility and risk-control bypass resistance.
+1. Additional market-data providers (equities/FX/commodities) behind the same connector interface.
+2. LLM-backed agents wired to `narrate` (engine remains the authoritative decision).
+3. Historical backfill of the ledger from archived snapshots for longer performance samples.
+4. Packaging/CI: run `unittest`, `evaluate` and schema validation on every push.
 
 ## Safety
 

@@ -30,6 +30,7 @@ packages = [
   "engine.ledger",
   "engine.providers",
   "engine.evaluation",
+  "engine.narrative",
 ]
 
 [tool.ruff]

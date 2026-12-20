@@ -56,6 +56,9 @@ The deterministic Python engine (stdlib only) implements the agents' math and ga
 - `engine/ledger/` — append-only recommendation ledger + outcome evaluation.
 - `engine/providers/` — CSV/JSON importer, FRED, Treasury TGA, optional AkShare.
 - `engine/evaluation/` — acceptance-scenario harness for correctness and safety.
+- `engine/narrative/` — guardrailed narrative; external narrators cannot change the decision.
+- `engine/reporting/dashboard.py` — static HTML dashboard.
+- `engine/orchestration/scheduler.py` — scheduled analysis cycles.
 - `engine/orchestration/pipeline.py` + `engine/cli.py` — end-to-end run.
 
 Commands:
@@ -71,8 +74,14 @@ python -m engine import metrics.csv --price SPY=spy.csv --out snapshot.json
 python -m engine fetch-fred --config config/fred.example.json --out snapshot.json
 python -m engine fetch-tga --out tga.json
 python -m engine evaluate
+python -m engine dashboard --result reports/demo_result.json --out reports/dashboard.html
+python -m engine narrate --result reports/demo_result.json --out reports/narrative.md
+python -m engine schedule <snapshot> --portfolio <portfolio> --iterations 1
 python -m unittest discover -s tests -v
 ```
+
+The narrative guardrail must remain intact: an external narrator may never override
+or omit the engine decision.
 
 The `evaluate` harness must pass all acceptance scenarios before merging changes to
 gates, risk rules or the decision hierarchy.

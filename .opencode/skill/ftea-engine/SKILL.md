@@ -15,6 +15,9 @@ python -m engine validate data/samples/market_snapshot_sample.json
 python -m engine analyze <snapshot.json> --portfolio <portfolio.json> --trade <trade.json> --out reports/report.md --json reports/result.json
 python -m unittest discover -s tests -v
 python -m engine evaluate                # acceptance scenarios; exits non-zero on failure
+python -m engine dashboard --result reports/demo_result.json --out reports/dashboard.html
+python -m engine narrate --result reports/demo_result.json --prompt-only
+python -m engine schedule data/samples/market_snapshot_sample.json --iterations 1
 python data/samples/generate_sample.py   # regenerate deterministic fixtures
 ```
 
@@ -30,8 +33,11 @@ python data/samples/generate_sample.py   # regenerate deterministic fixtures
 - `engine/ledger/` — append-only recommendation ledger + outcome evaluation.
 - `engine/providers/` — CSV/JSON import, FRED, Treasury TGA, optional AkShare.
 - `engine/evaluation/` — acceptance-scenario harness (correctness, gates, reproducibility).
+- `engine/narrative/` — guardrailed narrative (deterministic or external LLM).
+- `engine/reporting/dashboard.py` — static HTML dashboard.
+- `engine/orchestration/scheduler.py` — scheduled cycles (report + ledger).
 - `engine/orchestration/pipeline.py` — runs all agents then the decision engine; renders a report.
-- `engine/cli.py` — `validate`, `analyze`, `demo`, `ledger`, `import`, `fetch-fred`, `fetch-tga`, `evaluate`, `version`.
+- `engine/cli.py` — `validate`, `analyze`, `demo`, `ledger`, `import`, `fetch-fred`, `fetch-tga`, `evaluate`, `dashboard`, `narrate`, `schedule`, `version`.
 
 ## Data
 
