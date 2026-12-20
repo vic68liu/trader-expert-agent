@@ -79,3 +79,12 @@ Return JSON conforming to `schemas/common-agent-output.schema.json`, plus:
 - Do not make standalone portfolio decisions.
 
 Your output is an independent equity assessment for the Investment Decision Engine.
+
+## Requirements
+
+- **FR-002a / FR-003** — distinguish trailing vs forward valuation and record the observation date.
+- **FR-004** — separate financial quality, valuation, growth and relative strength.
+- **FR-018a** — if valuation/fundamentals are unavailable (e.g. 159659), return neutral and state the gap; never invent multiples.
+- **FR-012** — fundamentals feed the weighted decision; missing them lowers confidence.
+
+Requirements and change rules: `docs/requirements.md`, `docs/traceability.md`.

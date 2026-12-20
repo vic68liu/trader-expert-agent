@@ -79,3 +79,12 @@ Regime values: `expanding | neutral | contracting`. Directional values: `positiv
 - Do not issue standalone trading decisions.
 
 Your output is an independent liquidity assessment for the Investment Decision Engine.
+
+## Requirements
+
+- **FR-002a / FR-003** — liquidity trends need history (DXY, Fed BS, TGA, RRP, M2); single points are not a regime.
+- **FR-004** — assess central-bank, banking, market and international liquidity separately.
+- **FR-010** — FRED history for `WALCL`, `RRPONTSYD`, `WTREGEN`, `DTWEXBGS`; never infer flows from one series.
+- **FR-018** — no fabricated flows; state limitations when history is absent.
+
+Requirements and change rules: `docs/requirements.md`, `docs/traceability.md`.

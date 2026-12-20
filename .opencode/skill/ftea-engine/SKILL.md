@@ -74,6 +74,11 @@ Recommendations are immutable; outcomes go in a separate append-only file. Backf
 processes snapshots chronologically and evaluates before recording, so there is no
 hindsight.
 
+## Requirements
+
+Requirement IDs and change rules live in `docs/requirements.md` and
+`docs/traceability.md`; agent prompts repeat their relevant IDs.
+
 ## Rules when extending
 
 - Keep agents independent; never let one agent read another's conclusion.

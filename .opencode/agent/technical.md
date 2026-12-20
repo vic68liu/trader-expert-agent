@@ -72,3 +72,12 @@ Return JSON conforming to `schemas/common-agent-output.schema.json`, plus:
 - Do not issue standalone portfolio recommendations.
 
 Your output is an independent technical assessment for the Investment Decision Engine.
+
+## Requirements
+
+- **FR-002a / FR-003** — use adjusted OHLCV with correct timestamps; never invent indicators.
+- **FR-004** — analyze daily, weekly and monthly trends; a 1-day z-score is not a trend signal (lesson from the 159659 audit).
+- **FR-007** — indicators must be reproducible by deterministic functions for the auditor.
+- **FR-018a** — real price history is required; without it return `insufficient_data` rather than a view.
+
+Requirements and change rules: `docs/requirements.md`, `docs/traceability.md`.

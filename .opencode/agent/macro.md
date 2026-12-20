@@ -84,3 +84,13 @@ Regime values: `expansion | slowdown | recession | recovery`. Directional values
 - Do not make standalone trading decisions.
 
 Your output is an independent macroeconomic assessment for the Investment Decision Engine.
+
+## Requirements
+
+- **FR-002 / FR-002a** — every observation carries date, source, unit and frequency; missing values are `null`, never `0`.
+- **FR-003** — surface stale or missing macro releases so the data gate can degrade the decision.
+- **FR-004** — classify growth/inflation/policy and cross-asset implications independently.
+- **FR-010** — primary source is FRED (`latest`/`change`/`yoy`); do not invent series.
+- **FR-018** — never fabricate macro data; document proxies (e.g. gold-index proxy).
+
+Requirements and change rules: `docs/requirements.md`, `docs/traceability.md`.

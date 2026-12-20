@@ -70,3 +70,12 @@ Return JSON conforming to `schemas/common-agent-output.schema.json`, plus:
 - Do not make standalone portfolio decisions.
 
 Your output is an independent fixed-income assessment for the Investment Decision Engine.
+
+## Requirements
+
+- **FR-002a / FR-003** — yields need observation dates and history; distinguish stale from current levels.
+- **FR-004** — analyze curve shape/direction, real yields, breakevens, duration and credit separately.
+- **FR-010** — FRED `DGS2`, `DGS10`, `DGS30`, `T10YIE`, `BAMLH0A0HYM2`; keep provenance.
+- **FR-018** — never fabricate yields or spreads; mark unknown real yields as null.
+
+Requirements and change rules: `docs/requirements.md`, `docs/traceability.md`.

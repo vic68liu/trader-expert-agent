@@ -2,6 +2,16 @@
 
 Working agreement for AI agents in this repository (the Financial Trading Expert Agent, FTEA).
 
+## Requirements source of truth
+
+- `docs/requirements.md` — numbered FR/NFR requirements and current state.
+- `docs/traceability.md` — requirement → implementation → tests/artifacts.
+- Every agent prompt (`.opencode/agent/*.md`) repeats the requirement IDs relevant to
+  that agent under a **Requirements** section.
+
+For any behaviour change: add/update the requirement ID, update code + tests + the
+traceability table and the affected agent prompt. Never renumber existing IDs.
+
 ## Architecture
 
 Specialist agents analyze **independently**. The Investment Decision Engine (`investment-decision-engine`) reconciles their findings and owns the final recommendation. Never average agent scores; never let the Decision Engine copy a specialist's conclusion uncritically.
@@ -114,6 +124,7 @@ This system is decision-support only. It must never execute transactions. Every 
 
 - `.opencode/agent/` — agent prompts (this repo's source of truth for behaviour).
 - `.opencode/skill/ftea-engine/` — engine usage skill.
+- `docs/requirements.md`, `docs/traceability.md` — requirement record and mapping.
 - `engine/`, `tests/`, `config/` — deterministic implementation.
 - `data/ledger/` — append-only recommendation/outcome JSONL (gitignored).
 - `schemas/` — JSON data contracts.
