@@ -2,6 +2,7 @@
 reports/**/*.md
 reports/**/*.json
 reports/**/*.html
+reports/**/*.log
 !reports/.gitkeep
 
 # Raw / licensed market data (curated samples are tracked)

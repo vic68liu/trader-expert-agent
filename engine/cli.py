@@ -51,6 +51,7 @@ from .store import (
     save_run as db_save_run,
 )
 from .validation import validate_snapshot
+from .web import serve as serve_web
 
 SAMPLE_DIR = Path("data") / "samples"
 
@@ -563,6 +564,22 @@ def cmd_etf(args: argparse.Namespace) -> int:
     return 0
 
 
+def cmd_serve(args: argparse.Namespace) -> int:
+    config = {
+        "db": args.db,
+        "reports": args.reports,
+        "ledger": args.ledger,
+        "fred_config": None if args.fred_snapshot else args.fred_config,
+        "fred_snapshot": args.fred_snapshot,
+        "price_provider": args.price_provider,
+        "price_csv": args.price_csv,
+        "capital": args.capital,
+        "with_trade": not args.no_trade,
+    }
+    serve_web(config, args.host, args.port)
+    return 0
+
+
 def cmd_version(args: argparse.Namespace) -> int:
     from . import __version__
 
@@ -798,6 +815,20 @@ def build_parser() -> argparse.ArgumentParser:
     etf.add_argument("--ledger", default=str(Path("data") / "ledger"))
     etf.add_argument("--timestamp")
     etf.set_defaults(func=cmd_etf)
+
+    serve = subparsers.add_parser("serve", help="local web UI/API to input an ETF number")
+    serve.add_argument("--host", default="127.0.0.1")
+    serve.add_argument("--port", type=int, default=8765)
+    serve.add_argument("--db", default=str(Path("data") / "ftea.db"))
+    serve.add_argument("--reports", default=str(Path("reports") / "web"))
+    serve.add_argument("--ledger", default=str(Path("data") / "ledger"))
+    serve.add_argument("--fred-config", default=str(Path("config") / "fred.example.json"))
+    serve.add_argument("--fred-snapshot", help="reuse a pre-fetched FRED snapshot (no API key)")
+    serve.add_argument("--price-provider", choices=["sina", "eastmoney", "akshare", "yahoo", "stooq"], default="sina")
+    serve.add_argument("--price-csv", help="fixed local price CSV (advanced)")
+    serve.add_argument("--capital", type=float, default=1_000_000.0)
+    serve.add_argument("--no-trade", action="store_true")
+    serve.set_defaults(func=cmd_serve)
 
     version = subparsers.add_parser("version", help="print the engine version")
     version.set_defaults(func=cmd_version)

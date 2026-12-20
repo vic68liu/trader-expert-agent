@@ -174,6 +174,20 @@ decision, so an LLM can write prose but cannot change the recommendation. Extern
 narrators are configured with `--narrator-cmd` / `--llm-url` or the `FTEA_*`
 environment variables.
 
+### Web UI — enter an instrument number
+
+```bash
+# local, no API key if a pre-fetched FRED snapshot is supplied
+python -m engine serve --fred-snapshot data/inputs/159659_fred_prod.json
+# open http://127.0.0.1:8765/
+```
+
+Type an ETF number (e.g. `510300`), optional name/benchmark, and submit. The server
+runs the full onboarding, stores the run/report by date and redirects to the stored
+full HTML page. Endpoints: `POST /api/run`, `GET /report/<run_id>`, `GET /runs`,
+`GET /health`. The server binds `127.0.0.1` only and has no authentication; do not
+expose it publicly.
+
 ### Onboard a new ETF
 
 Given a ticker, one command fetches shared FRED macro/liquidity, the instrument's
@@ -253,7 +267,8 @@ sample snapshot, the decision and every agent report against the JSON schemas).
 | `engine/store/` | SQLite persistence for runs, reports, snapshots and ledger |
 | `engine/orchestration/scheduler.py` | Scheduled analysis cycles |
 | `engine/onboarding/` | One-command ETF onboarding (data → agents → HTML → DB → ledger) |
-| `engine/cli.py` | `validate`, `analyze`, `etf`, `demo`, `ledger`, `import`, `fetch-*`, `evaluate`, `dashboard`, `full-report`, `db`, `narrate`, `schedule`, `version` |
+| `engine/web.py` | Local web UI/API to enter an instrument number |
+| `engine/cli.py` | `validate`, `analyze`, `etf`, `serve`, `demo`, `ledger`, `import`, `fetch-*`, `evaluate`, `dashboard`, `full-report`, `db`, `narrate`, `schedule`, `version` |
 | `config/` | Scoring weights/thresholds and risk/data limits |
 | `data/samples/` | Deterministic fixtures + `generate_sample.py` |
 | `scripts/validate_schemas.py` | Schema + pipeline validation for CI |

@@ -18,6 +18,7 @@ python -m engine evaluate                # acceptance scenarios; exits non-zero 
 python -m engine dashboard --result reports/demo_result.json --out reports/dashboard.html
 python -m engine narrate --result reports/demo_result.json --prompt-only
 python -m engine etf 510300 --name "沪深300ETF" --price-provider sina --out reports/510300_full.html
+python -m engine serve --fred-snapshot data/inputs/159659_fred_prod.json   # http://127.0.0.1:8765/
 python -m engine full-report --result reports/demo_result.json --snapshot data/samples/market_snapshot_sample.json --out reports/full.html
 python -m engine analyze data/samples/market_snapshot_sample.json --db data/ftea.db --full-html reports/full.html
 python -m engine db save --result reports/demo_result.json --snapshot data/samples/market_snapshot_sample.json --path data/ftea.db

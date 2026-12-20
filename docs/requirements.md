@@ -41,6 +41,7 @@ IDs instead of renumbering.
 | FR-010a | `fetch-snapshot` builds one snapshot from FRED metrics + FRED history + prices. HTTP must fall back to `curl` when a public endpoint rejects Python's TLS client (e.g. Eastmoney). |
 | FR-018a | Analysis of the 159659 case must use real data where available: FRED plus Eastmoney (886 bars). Known gaps (valuation, gold spot, actual portfolio) stay explicit. |
 | FR-020 | One-command ETF onboarding: given a ticker, fetch shared FRED macro/liquidity + the instrument's prices (Eastmoney/AkShare/Sina/Yahoo/Stooq or local CSV), derive a reproducible `ma_crossover(20,50)` signal, size a default plan, run all agents, write the standard full HTML, save the run/report to SQLite by `run_date`, and record the ledger. |
+| FR-021 | Local web UI/API (`serve`): enter an instrument number in a browser, run onboarding, redirect to the stored full HTML; expose `POST /api/run`, `GET /report/<run_id>`, `GET /runs`, `GET /health`. Bind `127.0.0.1` only; no authentication. |
 
 ## 5. Memory, evaluation and reporting
 
@@ -76,7 +77,9 @@ IDs instead of renumbering.
   2.252 sizes to ~33,333 shares (~7.8%, risk ~0.28%). A 1% risk budget is vetoed by the cap.
 - Audit reference signal `ma_crossover(20,50)`: CAGR ~15.0%, Sharpe 0.95, max drawdown
   −17.7%, 7 trades (small sample).
-- DB `data/ftea.db` holds three runs for 2026-12-18, each with its stored HTML page.
+- DB `data/ftea.db` holds runs for 2026-12-18, each with its stored HTML page.
+- Local web UI (`python -m engine serve`) lets a user enter an instrument number and
+  returns the same stored full page; example onboarded: 510300.
 
 ## 8. Known gaps / future changes
 
