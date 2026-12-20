@@ -1,0 +1,122 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://trader-expert-agent/schemas/decision.schema.json",
+  "title": "Investment Decision Engine Output",
+  "description": "Final reconciled decision produced by the Investment Decision Engine. Extends the common agent output envelope.",
+  "allOf": [{ "$ref": "common-agent-output.schema.json" }],
+  "type": "object",
+  "required": [
+    "agent",
+    "status",
+    "market_regime",
+    "data_gate",
+    "risk_gate",
+    "decision",
+    "scenarios",
+    "human_approval_required"
+  ],
+  "properties": {
+    "agent": { "const": "investment_decision_engine" },
+    "market_regime": {
+      "type": "string",
+      "enum": ["risk_on", "neutral", "cautious", "risk_off", "crisis"]
+    },
+    "data_gate": { "type": "string", "enum": ["PASS", "PARTIAL", "FAIL"] },
+    "risk_gate": {
+      "type": "string",
+      "enum": ["OPEN", "RESTRICTED", "VETO", "INSUFFICIENT_DATA"]
+    },
+    "decision": {
+      "type": "string",
+      "enum": ["STRONG_BUY", "BUY", "HOLD", "WAIT", "SELL", "STRONG_SELL", "INSUFFICIENT_DATA"]
+    },
+    "agent_assessments": {
+      "type": "object",
+      "additionalProperties": {
+        "type": "object",
+        "properties": {
+          "status": { "type": "string" },
+          "summary": { "type": "string" },
+          "confidence": { "type": ["number", "null"] }
+        },
+        "additionalProperties": true
+      }
+    },
+    "conflicts": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["agents", "conflict"],
+        "properties": {
+          "agents": { "type": "array", "items": { "type": "string" } },
+          "conflict": { "type": "string" },
+          "resolution": { "type": "string" }
+        },
+        "additionalProperties": false
+      }
+    },
+    "scenarios": {
+      "type": "object",
+      "required": ["bull", "base", "bear"],
+      "properties": {
+        "bull": { "$ref": "#/$defs/scenario" },
+        "base": { "$ref": "#/$defs/scenario" },
+        "bear": { "$ref": "#/$defs/scenario" }
+      },
+      "additionalProperties": false
+    },
+    "opportunities": {
+      "type": "array",
+      "items": { "$ref": "#/$defs/opportunity" }
+    },
+    "risk_warnings": {
+      "type": "array",
+      "items": { "type": "string" }
+    },
+    "confidence": { "type": ["number", "null"], "minimum": 0, "maximum": 1 },
+    "human_approval_required": { "const": true },
+    "reasoning_summary": {
+      "type": "array",
+      "items": { "type": "string" }
+    }
+  },
+  "additionalProperties": true,
+  "$defs": {
+    "scenario": {
+      "type": "object",
+      "properties": {
+        "triggering_conditions": { "type": "array", "items": { "type": "string" } },
+        "expected_market_behavior": { "type": "string" },
+        "beneficiaries": { "type": "array", "items": { "type": "string" } },
+        "losers": { "type": "array", "items": { "type": "string" } },
+        "invalidation": { "type": "array", "items": { "type": "string" } }
+      },
+      "additionalProperties": false
+    },
+    "opportunity": {
+      "type": "object",
+      "required": ["asset", "direction"],
+      "properties": {
+        "asset": { "type": "string" },
+        "ticker": { "type": "string" },
+        "direction": {
+          "type": "string",
+          "enum": ["STRONG_BUY", "BUY", "HOLD", "WAIT", "SELL", "STRONG_SELL"]
+        },
+        "horizon": { "type": "string" },
+        "entry_conditions": { "type": "array", "items": { "type": "string" } },
+        "reference_price": { "type": ["number", "null"] },
+        "reference_timestamp": { "type": ["string", "null"], "format": "date-time" },
+        "target": { "type": ["number", "null"] },
+        "exit_conditions": { "type": "array", "items": { "type": "string" } },
+        "stop_loss": { "type": ["number", "null"] },
+        "invalidation": { "type": "array", "items": { "type": "string" } },
+        "risk_reward": { "type": ["number", "null"] },
+        "max_position_size": { "type": ["number", "null"] },
+        "supporting_evidence": { "type": "array", "items": { "type": "string" } },
+        "counterarguments": { "type": "array", "items": { "type": "string" } }
+      },
+      "additionalProperties": false
+    }
+  }
+}

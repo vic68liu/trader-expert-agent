@@ -1,0 +1,58 @@
+# AGENTS.md
+
+Working agreement for AI agents in this repository (the Financial Trading Expert Agent, FTEA).
+
+## Architecture
+
+Specialist agents analyze **independently**. The Investment Decision Engine (`investment-decision-engine`) reconciles their findings and owns the final recommendation. Never average agent scores; never let the Decision Engine copy a specialist's conclusion uncritically.
+
+| Agent | Mode | Role |
+| --- | --- | --- |
+| `investment-decision-engine` | primary | Central investment committee; final BUY/SELL/HOLD/WAIT |
+| `macro` | subagent | Economic cycle, inflation, central banks, geopolitics |
+| `liquidity` | subagent | USD liquidity, DXY, TGA, RRP, capital flows |
+| `bond` | subagent | Yields, curves, duration, credit spreads |
+| `equity` | subagent | Stocks, ETFs, sectors, valuation |
+| `technical` | subagent | Trend, momentum, volatility, entry/exit timing |
+| `risk` | subagent | Exposure, drawdown, sizing, stress tests; **veto power** |
+| `trading-system-auditor` | subagent | Signal verification, backtest/bias audit |
+| `report-generator` | subagent | Presentation only; writes `reports/**` |
+
+## Engineering standards
+
+1. **Standardized data contracts** — all inputs use `schemas/market-snapshot.schema.json`; all agent outputs extend `schemas/common-agent-output.schema.json`; the final decision uses `schemas/decision.schema.json`.
+2. **Evidence traceability** — every material conclusion references its data, source, observation date and calculation.
+3. **Independent analysis** — a specialist must not copy another specialist's conclusion.
+4. **Risk veto** — the Risk Agent can reject a trade regardless of other agents' opinions.
+5. **Historical tracking** — record every decision *before* subsequent market movement; never rewrite past recommendations.
+
+## Data rules
+
+- Missing data is `null`, **never** `0`.
+- Every observation carries observation date, release date, source, unit and frequency.
+- Distinguish historical observations from forecasts, and correlation from causation.
+- Do not present data from different observation dates as if they were simultaneous.
+
+## Decision hierarchy
+
+1. Data-integrity gate
+2. Trading-system audit gate
+3. Risk veto gate
+4. Macro and liquidity regime
+5. Fundamental and bond assessment
+6. Technical timing
+7. Final decision
+
+When evidence is insufficient → `WAIT` / `INSUFFICIENT_DATA`. When risk is dangerous → reduce risk.
+
+## Safety
+
+This system is decision-support only. It must never execute transactions. Every recommendation requires explicit human approval.
+
+## File ownership
+
+- `.opencode/agent/` — agent prompts (this repo's source of truth for behaviour).
+- `schemas/` — JSON data contracts.
+- `workflows/` — orchestration documentation.
+- `reports/` — generated research reports (gitignored output).
+- `data/` — raw/processed inputs (gitignored; never commit secrets or licensed data).

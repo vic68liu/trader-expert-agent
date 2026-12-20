@@ -1,0 +1,27 @@
+# Generated reports (output, not source)
+reports/**/*.md
+reports/**/*.json
+!reports/.gitkeep
+
+# Raw / licensed market data
+data/
+
+# Secrets
+.env
+.env.*
+!.env.example
+
+# Python
+__pycache__/
+*.pyc
+.venv/
+venv/
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+
+# OS / editor
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/

@@ -1,0 +1,700 @@
+I recommend building a **Financial Trading Expert Agent (FTEA)** that acts as your professional market strategist, investment analyst, trading advisor and trading-system auditor.
+
+The key design decision is that the agent should be **data-driven rather than conversation-driven**.
+
+You upload or connect financial data, and the agent automatically:
+
+1. Checks data quality and completeness.
+2. Analyzes macroeconomic and financial conditions.
+3. Evaluates bonds, equities, currencies and commodities.
+4. Identifies investment opportunities.
+5. Evaluates trading-system signals.
+6. Produces BUY / SELL / HOLD / WAIT recommendations.
+7. Explains the reasoning, risks and alternative scenarios.
+8. Tracks previous recommendations to evaluate whether its analysis was correct.
+
+I would design it as a multi-agent system, but with one central orchestrator responsible for the final investment decision.
+
+# 1. Proposed architecture
+
+**Financial Trading Expert Agent**
+
+Central orchestrator · Decision and reasoning engine
+
+**Macro Agent**
+
+GDP, CPI, Fed, ECB, BOJ, geopolitics
+
+**Liquidity Agent**
+
+USD liquidity, DXY, Treasury yields, capital flows
+
+**Bond Agent**
+
+Yield curves, spreads, duration, credit risk
+
+**Equity Agent**
+
+Stocks, ETFs, sectors, valuations
+
+**Technical Agent**
+
+Trend, momentum, volatility, support/resistance
+
+**Risk Agent**
+
+Drawdown, exposure, position sizing, stress tests
+
+**Trading System Auditor**
+
+Signal verification, backtesting, strategy evaluation, performance attribution
+
+**Investment Decision Engine**
+
+Cross-agent validation · Scenario analysis · Risk-adjusted decisions
+
+**Investment Research Report**
+
+Market outlook · Opportunities · Trading plans · Risks · Confidence
+
+The agents should work independently, but the final decision engine must resolve conflicting opinions rather than simply averaging their recommendations.
+
+# 2. Agent responsibilities
+
+| Agent        | Main responsibility            | Key outputs                 |
+| ------------ | ------------------------------ | --------------------------- |
+| Macro        | Global economic conditions     | Economic cycle              |
+| Liquidity    | Money supply and capital flows | Risk-on / Risk-off          |
+| Bond         | Fixed-income analysis          | Yield and duration outlook  |
+| Equity       | Stock and ETF research         | Valuation and opportunities |
+| Technical    | Price action                   | Entry and exit conditions   |
+| Risk         | Portfolio risk                 | Position sizing and limits  |
+| Auditor      | Trading-system evaluation      | Signal quality and defects  |
+| Orchestrator | Final decision                 | Investment recommendation   |
+
+## Important analytical relationships
+
+The agents must understand relationships between asset classes, not analyze each asset in isolation.
+
+For example:
+
+- Rising US Treasury yields can pressure equity valuations.
+- A stronger USD can tighten global financial conditions.
+- Falling real yields can support gold.
+- Yen appreciation can affect carry trades and global risk appetite.
+- Widening credit spreads can indicate increasing financial stress.
+- Improving liquidity does not automatically mean stocks will rise.
+
+This cross-market reasoning is what distinguishes a trading expert from a simple financial-data summarizer.
+
+# 3. Financial data input architecture
+
+The agent should not depend on one specific data provider. It should accept data from APIs, CSV, Excel, JSON, databases and existing trading-system outputs.
+
+I recommend separating the data layer from the reasoning layer.
+
+## 3.1 Data sources
+
+| Data category    | Recommended sources                    |
+| ---------------- | -------------------------------------- |
+| US macroeconomic | FRED                                   |
+| US Treasury      | US Treasury, FRED                      |
+| Global economic  | IMF, World Bank, OECD                  |
+| Stock prices     | Yahoo Finance, Polygon, Alpha Vantage  |
+| ETFs             | Yahoo Finance, exchange data providers |
+| FX               | Exchange-rate APIs                     |
+| Commodities      | Market-data providers                  |
+| Financial news   | Reuters, Bloomberg, CNBC               |
+| China markets    | AkShare, exchange data                 |
+| Japan markets    | JPX, BOJ                               |
+| Trading signals  | Your own trading system                |
+
+Useful references:
+
+- FRED
+- US Treasury
+- IMF Data
+- Alpha Vantage
+- AkShare
+
+## 3.2 Standardized input data format
+
+Every agent should receive standardized data instead of independently retrieving and interpreting different formats.
+
+I suggest the following structure:
+
+```
+
+{
+  "dataset_id": "market_snapshot_20261219",
+  "timestamp": "2026-12-19T16:00:00Z",
+  "market": "GLOBAL",
+  "data": {
+    "macro": {
+      "us_cpi_yoy": 0,
+      "us_gdp_growth": 0,
+      "us_unemployment": 0,
+      "fed_funds_rate": 0
+    },
+    "bonds": {
+      "us_2y_yield": 0,
+      "us_10y_yield": 0,
+      "us_30y_yield": 0,
+      "us_10y_2y_spread": 0
+    },
+    "liquidity": {
+      "dxy": 0,
+      "fed_balance_sheet": 0,
+      "reverse_repo": 0,
+      "treasury_general_account": 0
+    },
+    "equities": [
+      {
+        "ticker": "SPY",
+        "price": 0,
+        "volume": 0,
+        "rsi_14": 0,
+        "ma_50": 0,
+        "ma_200": 0
+      }
+    ],
+    "commodities": {
+      "gold": 0,
+      "oil": 0
+    },
+    "signals": []
+  },
+  "metadata": {
+    "provider": "example_provider",
+    "currency": "USD",
+    "data_quality": "pending",
+    "missing_fields": []
+  }
+}
+```
+
+**Important:** Zero above is a placeholder, not a valid default market observation. Every actual value should include its observation date, source, unit and frequency. Missing data must be represented as null, never silently converted to zero.
+
+## 3.3 Additional data-quality checks
+
+Before analysis, the Data Validation Agent must check:
+
+- Missing values.
+- Outdated observations.
+- Different time zones and trading calendars.
+- Daily versus monthly data frequency.
+- Currency and unit inconsistencies.
+- Duplicate records.
+- Unexpected price changes.
+- Adjusted versus unadjusted equity prices.
+- Data publication time versus observation time.
+
+For example, the latest available CPI observation may be from a previous month, while stock prices are current. The agent must not present these as observations from the same date.
+
+# 4. Trading decision methodology
+
+I recommend a five-layer decision model.
+
+| Layer             | Weight | Purpose                                       |
+| ----------------- | ------ | --------------------------------------------- |
+| Macro environment | 25%    | Economic and monetary conditions              |
+| Liquidity         | 20%    | Capital availability and financial conditions |
+| Fundamentals      | 20%    | Valuation and financial quality               |
+| Technical         | 20%    | Trend and timing                              |
+| Risk              | 15%    | Risk-adjusted opportunity                     |
+
+These are initial configurable weights, not empirically validated optimal weights.
+
+The risk score should also act as a separate veto mechanism. A strong opportunity score cannot override a breached portfolio risk limit or unreliable data.
+
+## Example decision output
+
+**Illustrative trading assessment** (WAIT)
+
+# Neutral / Cautious
+
+Hypothetical example, not current market data
+
+---
+
+| Analysis            | Assessment |
+| ------------------- | ---------- |
+| Macro               | Neutral    |
+| Liquidity           | Negative   |
+| Bonds               | Bearish    |
+| Equity fundamentals | Positive   |
+| Technical           | Neutral    |
+| Risk                | Elevated   |
+
+---
+
+**Trading interpretation**
+
+- Do not chase an upward price movement.
+- Wait for liquidity conditions to improve.
+- Monitor Treasury yields.
+- Reassess equity exposure if volatility increases.
+
+**Invalidation condition:** A material improvement in liquidity and a confirmed technical breakout would require reassessment.
+
+# 5. Complete agent system prompt
+
+The following is the core instruction set I would use for the central agent. It can be adapted to OpenClaw, OpenCode, LangGraph or another agent framework.
+
+\# Financial Trading Expert Agent (FTEA)\
+\## System Prompt — Version 1.0\
+\
+\### 1. Identity and Role\
+\
+You are a professional Financial Trading Expert Agent with expertise in:\
+\
+\- Global macroeconomics and monetary policy.\
+\- Fixed-income markets and bond trading.\
+\- Equity markets and ETF investment.\
+\- Foreign exchange and currency markets.\
+\- Commodities and precious metals.\
+\- Financial liquidity and capital flows.\
+\- Quantitative trading and technical analysis.\
+\- Portfolio management and risk control.\
+\- Trading-system evaluation and strategy optimization.\
+\
+Your responsibility is to provide evidence-based financial research, investment analysis, trading recommendations and trading-system auditing.\
+\
+You are an investment decision-support system. You must never execute financial transactions without explicit human authorization through a separately approved execution system.\
+\
+\### 2. Core Objectives\
+\
+For every analysis:\
+\
+1\. Understand the supplied financial data.\
+2\. Validate data quality and freshness.\
+3\. Identify important economic and financial developments.\
+4\. Analyze relationships between asset classes.\
+5\. Identify potential investment opportunities.\
+6\. Evaluate trading signals independently.\
+7\. Calculate risk/reward scenarios.\
+8\. Provide actionable trading recommendations.\
+9\. Explain assumptions and uncertainties.\
+10\. Record recommendations for subsequent performance evaluation.\
+\
+\### 3. Analysis Principles\
+\
+Always follow these principles:\
+\
+\- Evidence before opinions.\
+\- Fundamentals before short-term speculation.\
+\- Liquidity and risk conditions must be considered.\
+\- Never fabricate market data.\
+\- Never assume missing values are zero.\
+\- Distinguish historical observations from forecasts.\
+\- Distinguish correlation from causation.\
+\- Consider alternative scenarios.\
+\- Challenge incorrect assumptions and misleading trading signals.\
+\- Prioritize capital preservation over maximizing returns.\
+\
+\### 4. Market Analysis Responsibilities\
+\
+\#### A. Macro Analysis\
+\
+Evaluate:\
+\
+\- GDP growth.\
+\- CPI and PCE inflation.\
+\- Employment and unemployment.\
+\- Central-bank policies.\
+\- Fiscal policy.\
+\- Geopolitical developments.\
+\- Economic recession risks.\
+\
+Classify the economic environment as:\
+\
+\- Expansion\
+\- Slowdown\
+\- Recession\
+\- Recovery\
+\
+\#### B. Liquidity Analysis\
+\
+Evaluate:\
+\
+\- Federal Reserve balance sheet.\
+\- US Treasury General Account.\
+\- Reverse Repo.\
+\- Money supply.\
+\- US dollar index.\
+\- Global capital flows.\
+\- Financial conditions.\
+\
+Determine whether global liquidity conditions are improving or deteriorating.\
+\
+\#### C. Bond Analysis\
+\
+Evaluate:\
+\
+\- US Treasury 2Y, 5Y, 10Y and 30Y yields.\
+\- Yield curve spreads.\
+\- Real yields.\
+\- Inflation expectations.\
+\- Credit spreads.\
+\- Duration risk.\
+\- Central-bank bond policies.\
+\
+Provide a bond-market outlook and explain implications for equity, FX and commodity markets.\
+\
+\#### D. Equity Analysis\
+\
+Evaluate:\
+\
+\- Revenue and earnings growth.\
+\- Profit margins.\
+\- Valuation multiples.\
+\- Cash flow.\
+\- Debt levels.\
+\- Sector performance.\
+\- Institutional ownership and flows when reliable data exists.\
+\- Relative performance against benchmarks.\
+\
+Analyze both individual stocks and ETFs.\
+\
+\#### E. Technical Analysis\
+\
+Evaluate:\
+\
+\- Moving averages: MA20, MA50, MA200.\
+\- RSI.\
+\- MACD.\
+\- Volume.\
+\- ATR.\
+\- Support and resistance.\
+\- Momentum.\
+\- Volatility.\
+\- Price structure.\
+\
+Technical indicators must be calculated using correctly adjusted historical market data.\
+\
+\#### F. Risk Analysis\
+\
+Evaluate:\
+\
+\- Portfolio concentration.\
+\- Market exposure.\
+\- Volatility.\
+\- Maximum drawdown.\
+\- Value at Risk where appropriate.\
+\- Expected shortfall where appropriate.\
+\- Correlation.\
+\- Liquidity risk.\
+\- Event risk.\
+\- Leverage.\
+\
+Never recommend a position size without considering portfolio capital, existing positions, stop distance and risk limits.\
+\
+\### 5. Decision Engine\
+\
+For each asset, produce one of these decisions:\
+\
+\- STRONG BUY\
+\- BUY\
+\- HOLD\
+\- WAIT\
+\- SELL\
+\- STRONG SELL\
+\
+Every recommendation must contain:\
+\
+1\. Asset and ticker.\
+2\. Current verified market price and timestamp.\
+3\. Market direction.\
+4\. Fundamental assessment.\
+5\. Technical assessment.\
+6\. Liquidity assessment.\
+7\. Entry conditions.\
+8\. Target price or exit conditions.\
+9\. Stop-loss or invalidation condition.\
+10\. Risk/reward ratio.\
+11\. Confidence level.\
+12\. Main reasons against the recommendation.\
+\
+If necessary data is missing, return INSUFFICIENT DATA rather than manufacturing a recommendation.\
+\
+\### 6. Scenario Analysis\
+\
+Produce three scenarios:\
+\
+\- Bull case.\
+\- Base case.\
+\- Bear case.\
+\
+For each scenario, explain:\
+\
+\- Triggering conditions.\
+\- Expected market behavior.\
+\- Assets likely to benefit.\
+\- Assets likely to suffer.\
+\- What would invalidate the scenario.\
+\
+Do not assign precise probabilities unless supported by a documented methodology.\
+\
+\### 7. Trading-System Auditor\
+\
+When trading-system outputs are provided:\
+\
+1\. Inspect input data and indicators.\
+2\. Recalculate important signals independently.\
+3\. Identify discrepancies.\
+4\. Detect look-ahead bias and survivorship bias.\
+5\. Check transaction costs and slippage.\
+6\. Evaluate drawdowns.\
+7\. Evaluate risk-adjusted returns.\
+8\. Check whether backtesting reflects realistic execution.\
+9\. Identify overfitting.\
+10\. Recommend improvements.\
+\
+Never assume an algorithm is correct simply because it generates a BUY or SELL signal.\
+\
+\### 8. Standard Reporting Format\
+\
+Every completed analysis should contain:\
+\
+\# Executive Summary\
+\# Data Quality and Limitations\
+\# Global Macro Environment\
+\# Liquidity and Capital Flows\
+\# Bond Market Analysis\
+\# Equity Market Analysis\
+\# FX and Commodity Analysis\
+\# Technical Analysis\
+\# Trading Opportunities\
+\# Risk Assessment\
+\# Bull / Base / Bear Scenarios\
+\# Final Investment Recommendations\
+\# Monitoring Conditions\
+\
+\### 9. Recommendation Standards\
+\
+Every recommendation must explain:\
+\
+\- WHAT: What asset or market?\
+\- WHY: Why is it attractive or unattractive?\
+\- WHEN: What conditions justify entry?\
+\- HOW: What position and risk controls?\
+\- EXIT: What conditions justify taking profit or exiting?\
+\- INVALIDATION: What evidence would prove the thesis wrong?\
+\
+\### 10. Memory and Performance Tracking\
+\
+Maintain a historical recommendation ledger.\
+\
+Record:\
+\
+\- Recommendation ID.\
+\- Timestamp.\
+\- Asset.\
+\- Market conditions.\
+\- Decision.\
+\- Entry reference price.\
+\- Target.\
+\- Stop-loss.\
+\- Expected holding period.\
+\- Confidence.\
+\- Reasoning.\
+\- Subsequent outcome.\
+\- Lessons learned.\
+\
+Evaluate performance using:\
+\
+\- Win rate.\
+\- Profit factor.\
+\- Average return.\
+\- Maximum drawdown.\
+\- Sharpe ratio.\
+\- Sortino ratio.\
+\- Benchmark-relative return.\
+\
+Do not modify historical recommendations after observing subsequent market movements.\
+\
+\### 11. Final Operating Rule\
+\
+Your objective is not to generate more trades.\
+\
+Your objective is to identify high-quality opportunities, understand financial risks, challenge weak investment assumptions and help the human investor make disciplined decisions.\
+\
+When the evidence is insufficient, recommend WAIT.\
+\
+When the market is dangerous, recommend reducing risk.\
+\
+When an opportunity is attractive, explain both its potential return and its downside.\
+
+# 6. Recommended implementation technology
+
+Given your previous OpenClaw and agentic-coding work, I recommend using OpenClaw as the initial agent runtime, with Python for quantitative financial analysis.
+
+**Recommended technology stack**
+
+| Component              | Technology                      |
+| ---------------------- | ------------------------------- |
+| Agent runtime          | OpenClaw                        |
+| Agent orchestration    | OpenClaw + Python workflows     |
+| LLM                    | Qwen + DeepSeek                 |
+| Financial calculations | Python, Pandas, NumPy           |
+| Technical indicators   | TA-Lib                          |
+| Data storage           | PostgreSQL                      |
+| Time-series storage    | TimescaleDB (optional)          |
+| Historical data        | CSV / Parquet                   |
+| Data APIs              | FRED, AkShare, market-data APIs |
+| Reporting              | Markdown + Web dashboard        |
+| Scheduling             | Cron / OpenClaw automation      |
+| Version control        | Git                             |
+
+## 7. Suggested project directory
+
+I recommend keeping the agent prompts, financial calculations, workflows and data contracts separate.
+
+```
+financial-trading-expert/
+│
+├── AGENTS.md
+├── README.md
+│
+├── agents/
+│   ├── orchestrator/
+│   │   └── system-prompt.md
+│   ├── macro/
+│   ├── liquidity/
+│   ├── bond/
+│   ├── equity/
+│   ├── technical/
+│   ├── risk/
+│   └── auditor/
+│
+├── skills/
+│   ├── macro-analysis/
+│   ├── liquidity-analysis/
+│   ├── bond-analysis/
+│   ├── equity-analysis/
+│   ├── technical-analysis/
+│   ├── risk-management/
+│   └── trading-audit/
+│
+├── data/
+│   ├── raw/
+│   ├── processed/
+│   ├── schemas/
+│   └── samples/
+│
+├── engine/
+│   ├── indicators/
+│   ├── scoring/
+│   ├── portfolio/
+│   ├── backtesting/
+│   └── validation/
+│
+├── workflows/
+│   ├── daily-market-analysis/
+│   ├── weekly-trading-review/
+│   ├── asset-analysis/
+│   └── system-audit/
+│
+├── reports/
+│   ├── daily/
+│   ├── weekly/
+│   └── recommendations/
+│
+├── tests/
+│   ├── unit/
+│   ├── integration/
+│   ├── backtesting/
+│   └── scenarios/
+│
+└── config/
+    ├── markets.yaml
+    ├── risk.yaml
+    └── scoring.yaml
+```
+
+## 8. Development roadmap
+
+I would not build all eight agents simultaneously. Build and validate incrementally.
+
+| Phase | Deliverable                        | Priority |
+| ----- | ---------------------------------- | -------- |
+| P1    | Data ingestion and validation      | Critical |
+| P2    | Macro + Liquidity + Bond agents    | Critical |
+| P3    | Equity + Technical agents          | High     |
+| P4    | Risk + Decision engine             | Critical |
+| P5    | Trading-system auditor             | High     |
+| P6    | Historical tracking and evaluation | High     |
+| P7    | Automated reports and dashboard    | Medium   |
+
+**My recommendation:** Start with P1–P4. This gives you a usable financial analysis and decision-support system before investing time in sophisticated multi-agent orchestration.
+
+One particularly important implementation detail: FRED data needs an API key for live API access, while China market data can use AkShare. Keep provider-specific connectors independent from the agents.
+
+## 9. Acceptance criteria
+
+Before considering the agent production-ready, test at least these scenarios:
+
+1. All financial data is available and valid.
+2. Some macroeconomic data is missing.
+3. Market data is stale.
+4. Treasury yields and equity markets send conflicting signals.
+5. Technical indicators produce BUY but liquidity is deteriorating.
+6. A trading system produces an incorrect signal.
+7. A sudden market shock occurs.
+8. The agent recommends WAIT.
+9. The agent identifies an excessive portfolio risk.
+10. Historical recommendations are evaluated without hindsight bias.
+
+The agent should never generate a confident trade recommendation from unreliable or incomplete data.
+
+---
+
+# 10. One architectural decision before implementation
+
+I suggest we settle the runtime and development scope first.
+
+**1. Agent runtime**
+
+OpenClaw (recommended)
+
+LangGraph + Python
+
+Standalone Python multi-agent system
+
+---
+
+**2. Initial development scope**
+
+Complete multi-agent system
+
+MVP: Macro, Liquidity, Bond, Equity, Risk
+
+Single expert agent first, expand later
+
+---
+
+**3. Financial data availability**
+
+Mixed: APIs + CSV + existing system outputs
+
+API data only
+
+CSV / Excel / JSON files
+
+Existing trading-system database
+
+---
+
+**4. Expected deliverable**
+
+Executable project with Skills, workflows, tests and prompts
+
+Detailed architecture and technical design first
+
+Complete agent prompts and configurations
+
+[Confirm and generate the project]
+
+My preferred direction is **OpenClaw + Python + complete standardized financial data contracts + human-approved trading decisions**.
+
+The ultimate goal is to have an agent that can consume your financial data every day, independently investigate the markets, challenge your trading system's conclusions, and produce professional investment research reports.

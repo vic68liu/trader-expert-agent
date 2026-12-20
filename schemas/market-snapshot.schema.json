@@ -1,0 +1,131 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://trader-expert-agent/schemas/market-snapshot.schema.json",
+  "title": "Standardized Market Snapshot Input",
+  "description": "Provider-neutral financial data contract passed to every agent. Missing values MUST be null, never zero.",
+  "type": "object",
+  "required": ["dataset_id", "timestamp", "data"],
+  "properties": {
+    "dataset_id": { "type": "string" },
+    "timestamp": { "type": "string", "format": "date-time" },
+    "market": { "type": "string", "default": "GLOBAL" },
+    "data": {
+      "type": "object",
+      "required": ["macro", "bonds", "liquidity", "equities", "commodities"],
+      "properties": {
+        "macro": {
+          "type": "object",
+          "properties": {
+            "us_cpi_yoy": { "$ref": "#/$defs/metric" },
+            "us_gdp_growth": { "$ref": "#/$defs/metric" },
+            "us_unemployment": { "$ref": "#/$defs/metric" },
+            "fed_funds_rate": { "$ref": "#/$defs/metric" },
+            "ecb_rate": { "$ref": "#/$defs/metric" },
+            "boj_rate": { "$ref": "#/$defs/metric" }
+          },
+          "additionalProperties": { "$ref": "#/$defs/metric" }
+        },
+        "bonds": {
+          "type": "object",
+          "properties": {
+            "us_2y_yield": { "$ref": "#/$defs/metric" },
+            "us_5y_yield": { "$ref": "#/$defs/metric" },
+            "us_10y_yield": { "$ref": "#/$defs/metric" },
+            "us_30y_yield": { "$ref": "#/$defs/metric" },
+            "us_10y_2y_spread": { "$ref": "#/$defs/metric" }
+          },
+          "additionalProperties": { "$ref": "#/$defs/metric" }
+        },
+        "liquidity": {
+          "type": "object",
+          "properties": {
+            "dxy": { "$ref": "#/$defs/metric" },
+            "fed_balance_sheet": { "$ref": "#/$defs/metric" },
+            "reverse_repo": { "$ref": "#/$defs/metric" },
+            "treasury_general_account": { "$ref": "#/$defs/metric" },
+            "bank_reserves": { "$ref": "#/$defs/metric" },
+            "m2": { "$ref": "#/$defs/metric" }
+          },
+          "additionalProperties": { "$ref": "#/$defs/metric" }
+        },
+        "equities": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["ticker"],
+            "properties": {
+              "ticker": { "type": "string" },
+              "asset_type": { "type": "string", "enum": ["stock", "etf", "index"] },
+              "price": { "$ref": "#/$defs/metric" },
+              "volume": { "$ref": "#/$defs/metric" },
+              "rsi_14": { "$ref": "#/$defs/metric" },
+              "ma_50": { "$ref": "#/$defs/metric" },
+              "ma_200": { "$ref": "#/$defs/metric" }
+            },
+            "additionalProperties": { "$ref": "#/$defs/metric" }
+          }
+        },
+        "commodities": {
+          "type": "object",
+          "properties": {
+            "gold": { "$ref": "#/$defs/metric" },
+            "oil": { "$ref": "#/$defs/metric" }
+          },
+          "additionalProperties": { "$ref": "#/$defs/metric" }
+        },
+        "signals": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["ticker", "signal"],
+            "properties": {
+              "ticker": { "type": "string" },
+              "signal": { "type": "string", "enum": ["BUY", "SELL", "HOLD", "WAIT"] },
+              "strategy": { "type": "string" },
+              "generated_at": { "type": "string", "format": "date-time" },
+              "reference_price": { "$ref": "#/$defs/metric" }
+            },
+            "additionalProperties": true
+          }
+        }
+      },
+      "additionalProperties": true
+    },
+    "metadata": {
+      "type": "object",
+      "properties": {
+        "provider": { "type": "string" },
+        "currency": { "type": "string" },
+        "data_quality": {
+          "type": "string",
+          "enum": ["pending", "verified", "partial", "stale", "unverified"]
+        },
+        "missing_fields": {
+          "type": "array",
+          "items": { "type": "string" }
+        }
+      },
+      "additionalProperties": true
+    }
+  },
+  "additionalProperties": false,
+  "$defs": {
+    "metric": {
+      "type": ["object", "null"],
+      "description": "A single observation with provenance. null means missing, never zero.",
+      "required": ["value", "observation_date", "source", "unit", "frequency"],
+      "properties": {
+        "value": { "type": ["number", "null"] },
+        "observation_date": { "type": ["string", "null"], "format": "date-time" },
+        "release_date": { "type": ["string", "null"], "format": "date-time" },
+        "source": { "type": ["string", "null"] },
+        "unit": { "type": ["string", "null"] },
+        "frequency": {
+          "type": ["string", "null"],
+          "enum": ["daily", "weekly", "monthly", "quarterly", "annual", "event", null]
+        }
+      },
+      "additionalProperties": false
+    }
+  }
+}

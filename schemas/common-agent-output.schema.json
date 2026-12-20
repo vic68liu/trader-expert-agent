@@ -1,0 +1,116 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://trader-expert-agent/schemas/common-agent-output.schema.json",
+  "title": "Common Agent Output Envelope",
+  "description": "Shared metadata envelope returned by every specialist agent. Agent-specific fields are allowed via additionalProperties.",
+  "type": "object",
+  "required": ["agent", "status"],
+  "properties": {
+    "agent": {
+      "type": "string",
+      "enum": [
+        "macro_agent",
+        "liquidity_agent",
+        "bond_agent",
+        "equity_agent",
+        "technical_agent",
+        "risk_agent",
+        "trading_system_auditor",
+        "investment_decision_engine"
+      ]
+    },
+    "run_id": { "type": "string" },
+    "status": {
+      "type": "string",
+      "enum": ["completed", "partial", "insufficient_data", "failed"]
+    },
+    "as_of": {
+      "type": "string",
+      "format": "date-time",
+      "description": "Observation timestamp the analysis refers to."
+    },
+    "data_sources": {
+      "type": "array",
+      "items": { "$ref": "#/$defs/dataSource" }
+    },
+    "observations": {
+      "type": "array",
+      "items": { "$ref": "#/$defs/observation" }
+    },
+    "findings": {
+      "type": "array",
+      "items": { "type": "string" }
+    },
+    "risks": {
+      "type": "array",
+      "items": { "type": "string" }
+    },
+    "confidence": {
+      "type": ["number", "null"],
+      "minimum": 0,
+      "maximum": 1
+    },
+    "data_quality": {
+      "type": "string",
+      "enum": ["verified", "partial", "stale", "unverified", "insufficient"]
+    },
+    "limitations": {
+      "type": "array",
+      "items": { "type": "string" }
+    },
+    "watch_indicators": {
+      "type": "array",
+      "items": { "type": "string" }
+    },
+    "evidence": {
+      "type": "array",
+      "items": { "$ref": "#/$defs/evidence" }
+    }
+  },
+  "additionalProperties": true,
+  "$defs": {
+    "dataSource": {
+      "type": "object",
+      "required": ["provider", "category"],
+      "properties": {
+        "provider": { "type": "string" },
+        "category": { "type": "string" },
+        "url": { "type": "string" },
+        "retrieved_at": { "type": "string", "format": "date-time" }
+      },
+      "additionalProperties": true
+    },
+    "observation": {
+      "type": "object",
+      "required": ["field", "value"],
+      "properties": {
+        "field": { "type": "string" },
+        "value": {
+          "type": ["number", "string", "boolean", "null"],
+          "description": "Use null for missing data. Never silently substitute zero."
+        },
+        "unit": { "type": ["string", "null"] },
+        "frequency": {
+          "type": ["string", "null"],
+          "enum": ["daily", "weekly", "monthly", "quarterly", "annual", "event", null]
+        },
+        "observation_date": { "type": ["string", "null"], "format": "date-time" },
+        "release_date": { "type": ["string", "null"], "format": "date-time" },
+        "source": { "type": ["string", "null"] }
+      },
+      "additionalProperties": true
+    },
+    "evidence": {
+      "type": "object",
+      "required": ["claim"],
+      "properties": {
+        "claim": { "type": "string" },
+        "data_reference": { "type": "string" },
+        "source": { "type": "string" },
+        "observation_date": { "type": "string", "format": "date-time" },
+        "calculation": { "type": "string" }
+      },
+      "additionalProperties": true
+    }
+  }
+}
