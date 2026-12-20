@@ -147,11 +147,77 @@ class EastmoneyConnector:
         return bars
 
 
+class SinaConnector:
+    """Sina daily kline adapter for China ETFs/A-shares (no extra dependency)."""
+
+    KLINE_URL = "https://money.finance.sina.com.cn/quotes_service/api/json_v2.php/CN_MarketData.getKLineData"
+
+    def __init__(self, fetcher=fetch_json) -> None:
+        self.fetcher = fetcher
+
+    @staticmethod
+    def symbol(code: str) -> str:
+        prefix = "sh" if code and code[0] in "569" else "sz"
+        return f"{prefix}{code}"
+
+    @staticmethod
+    def _iso(value: str | None) -> str | None:
+        if not value:
+            return None
+        text = str(value).strip()
+        if len(text) == 8 and text.isdigit():
+            return f"{text[:4]}-{text[4:6]}-{text[6:]}"
+        return text[:10]
+
+    def price_history(
+        self,
+        symbol: str,
+        start_date: str | None = None,
+        end_date: str | None = None,
+        adjust: str = "qfq",
+    ) -> list[dict[str, Any]]:
+        payload = self.fetcher(
+            self.KLINE_URL,
+            {"symbol": self.symbol(symbol), "scale": "240", "ma": "no", "datalen": "1023"},
+        )
+        if not isinstance(payload, list):
+            raise ProviderError(f"unexpected Sina response for {symbol}")
+        start = self._iso(start_date)
+        end = self._iso(end_date)
+        bars: list[dict[str, Any]] = []
+        for item in payload:
+            if not isinstance(item, Mapping):
+                continue
+            date = str(item.get("day") or "")[:10]
+            if not date or (start and date < start) or (end and date > end):
+                continue
+            try:
+                bar = {
+                    "date": date,
+                    "open": float(item["open"]),
+                    "high": float(item["high"]),
+                    "low": float(item["low"]),
+                    "close": float(item["close"]),
+                }
+            except (KeyError, TypeError, ValueError):
+                continue
+            if item.get("volume") not in (None, ""):
+                try:
+                    bar["volume"] = float(item["volume"])
+                except (TypeError, ValueError):
+                    pass
+            bars.append(bar)
+        if not bars:
+            raise ProviderError(f"no usable Sina bars for {symbol}")
+        return bars
+
+
 PROVIDERS = {
     "yahoo": YahooFinanceConnector,
     "stooq": StooqConnector,
     "akshare": AkShareConnector,
     "eastmoney": EastmoneyConnector,
+    "sina": SinaConnector,
 }
 
 

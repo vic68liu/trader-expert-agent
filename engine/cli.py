@@ -17,6 +17,7 @@ from .ledger import (
     evaluate_recommendations,
     performance_summary,
 )
+from .onboarding import run_etf
 from .narrative import (
     NarrativeGuardrailError,
     build_prompt,
@@ -438,7 +439,7 @@ def cmd_fetch_prices(args: argparse.Namespace) -> int:
         for ticker in args.ticker:
             if args.provider == "yahoo":
                 price_history[ticker] = connector.price_history(ticker, args.range, args.interval)
-            elif args.provider in ("akshare", "eastmoney"):
+            elif args.provider in ("akshare", "eastmoney", "sina"):
                 price_history[ticker] = connector.price_history(ticker, args.start, args.end)
             else:
                 price_history[ticker] = connector.price_history(ticker)
@@ -478,7 +479,7 @@ def cmd_fetch_snapshot(args: argparse.Namespace) -> int:
             for ticker in args.ticker or []:
                 if args.price_provider == "yahoo":
                     price_history[ticker] = provider.price_history(ticker, args.range, args.interval)
-                elif args.price_provider in ("akshare", "eastmoney"):
+                elif args.price_provider in ("akshare", "eastmoney", "sina"):
                     price_history[ticker] = provider.price_history(ticker, args.start, args.end)
                 else:
                     price_history[ticker] = provider.price_history(ticker)
@@ -522,6 +523,43 @@ def cmd_ledger_backfill(args: argparse.Namespace) -> int:
     summary = backfill(ledger, snapshots, portfolio, trade, load_config(args.config))
     summary["performance"] = performance_summary(ledger)
     print(json.dumps(summary, indent=2, default=str))
+    return 0
+
+
+def cmd_etf(args: argparse.Namespace) -> int:
+    try:
+        summary = run_etf(
+            args.ticker,
+            fred_config=args.fred_config,
+            fred_snapshot=args.fred_snapshot,
+            api_key=args.api_key,
+            price_provider=args.price_provider,
+            price_csv=args.price_csv,
+            start=args.start,
+            end=args.end,
+            name=args.name,
+            sector=args.sector,
+            benchmark=args.benchmark,
+            capital=args.capital,
+            with_trade=not args.no_trade,
+            config=load_config(args.config),
+            report_dir=args.reports,
+            html_out=args.out,
+            db_path=args.db,
+            ledger_dir=args.ledger,
+            timestamp=args.timestamp,
+        )
+    except ProviderError as exc:
+        print(f"etf error: {exc}", file=sys.stderr)
+        return 1
+    print(f"ETF {summary['ticker']} ({summary['name']}): {summary['decision']} score={summary['score']:+.3f} signal={summary['signal']}")
+    print(f"gates: data={summary['data_gate']} risk={summary['risk_gate']} audit={summary['audit_gate']}")
+    if summary.get("trade"):
+        print(f"plan: entry={summary['trade']['entry']} stop={summary['trade']['stop_loss']} risk={summary['trade']['risk_per_trade']}")
+    print(f"html: {summary['html']}")
+    print(f"report: {summary['markdown']}  json: {summary['json']}")
+    if summary.get("run_id"):
+        print(f"db run: {summary['run_id']}")
     return 0
 
 
@@ -614,7 +652,7 @@ def build_parser() -> argparse.ArgumentParser:
     fred.set_defaults(func=cmd_fetch_fred)
 
     fetch_prices = subparsers.add_parser("fetch-prices", help="fetch price history from a market provider")
-    fetch_prices.add_argument("--provider", choices=["yahoo", "stooq", "akshare", "eastmoney"], default="yahoo")
+    fetch_prices.add_argument("--provider", choices=["yahoo", "stooq", "akshare", "eastmoney", "sina"], default="yahoo")
     fetch_prices.add_argument("--ticker", action="append", required=True)
     fetch_prices.add_argument("--range", default="2y")
     fetch_prices.add_argument("--interval", default="1d")
@@ -630,7 +668,7 @@ def build_parser() -> argparse.ArgumentParser:
     )
     fetch_snapshot.add_argument("--fred-config", help="FRED config with series + history")
     fetch_snapshot.add_argument("--api-key", help="defaults to FRED_API_KEY")
-    fetch_snapshot.add_argument("--price-provider", choices=["eastmoney", "akshare", "yahoo", "stooq", "none"], default="akshare")
+    fetch_snapshot.add_argument("--price-provider", choices=["eastmoney", "akshare", "sina", "yahoo", "stooq", "none"], default="akshare")
     fetch_snapshot.add_argument("--ticker", action="append", help="price ticker (repeatable)")
     fetch_snapshot.add_argument("--start")
     fetch_snapshot.add_argument("--end")
@@ -739,6 +777,28 @@ def build_parser() -> argparse.ArgumentParser:
     evaluate.add_argument("--json", action="store_true")
     evaluate.set_defaults(func=cmd_evaluate)
 
+    etf = subparsers.add_parser("etf", help="onboard an ETF end to end (data, agents, full HTML, DB, ledger)")
+    etf.add_argument("ticker")
+    etf.add_argument("--name")
+    etf.add_argument("--sector")
+    etf.add_argument("--benchmark", help="benchmark ticker for relative strength")
+    etf.add_argument("--fred-config", default=str(Path("config") / "fred.example.json"))
+    etf.add_argument("--fred-snapshot", help="reuse a pre-fetched FRED snapshot instead of the API")
+    etf.add_argument("--api-key", help="defaults to FRED_API_KEY")
+    etf.add_argument("--price-provider", choices=["eastmoney", "akshare", "sina", "yahoo", "stooq"], default="eastmoney")
+    etf.add_argument("--price-csv", help="use a local OHLCV CSV instead of the provider")
+    etf.add_argument("--start")
+    etf.add_argument("--end")
+    etf.add_argument("--capital", type=float, default=1_000_000.0)
+    etf.add_argument("--no-trade", action="store_true", help="skip the default sizing plan")
+    etf.add_argument("--config")
+    etf.add_argument("--reports", default=str(Path("reports") / "etf"))
+    etf.add_argument("--out", help="HTML output path")
+    etf.add_argument("--db", default=str(Path("data") / "ftea.db"))
+    etf.add_argument("--ledger", default=str(Path("data") / "ledger"))
+    etf.add_argument("--timestamp")
+    etf.set_defaults(func=cmd_etf)
+
     version = subparsers.add_parser("version", help="print the engine version")
     version.set_defaults(func=cmd_version)
 
@@ -746,6 +806,11 @@ def build_parser() -> argparse.ArgumentParser:
 
 
 def main(argv: list[str] | None = None) -> int:
+    try:
+        sys.stdout.reconfigure(encoding="utf-8")
+        sys.stderr.reconfigure(encoding="utf-8")
+    except (AttributeError, ValueError):
+        pass
     parser = build_parser()
     args = parser.parse_args(argv)
     return args.func(args)

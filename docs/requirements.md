@@ -40,6 +40,7 @@ IDs instead of renumbering.
 | FR-010 | Provider layer independent of agents: CSV/JSON metrics and OHLCV import; FRED (latest/change/yoy + ascending history); US Treasury TGA; Yahoo, Stooq, Eastmoney and optional AkShare prices. |
 | FR-010a | `fetch-snapshot` builds one snapshot from FRED metrics + FRED history + prices. HTTP must fall back to `curl` when a public endpoint rejects Python's TLS client (e.g. Eastmoney). |
 | FR-018a | Analysis of the 159659 case must use real data where available: FRED plus Eastmoney (886 bars). Known gaps (valuation, gold spot, actual portfolio) stay explicit. |
+| FR-020 | One-command ETF onboarding: given a ticker, fetch shared FRED macro/liquidity + the instrument's prices (Eastmoney/AkShare/Sina/Yahoo/Stooq or local CSV), derive a reproducible `ma_crossover(20,50)` signal, size a default plan, run all agents, write the standard full HTML, save the run/report to SQLite by `run_date`, and record the ledger. |
 
 ## 5. Memory, evaluation and reporting
 

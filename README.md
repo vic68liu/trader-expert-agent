@@ -174,6 +174,27 @@ decision, so an LLM can write prose but cannot change the recommendation. Extern
 narrators are configured with `--narrator-cmd` / `--llm-url` or the `FTEA_*`
 environment variables.
 
+### Onboard a new ETF
+
+Given a ticker, one command fetches shared FRED macro/liquidity, the instrument's
+prices, derives a reproducible signal, runs all agents, writes the standard full HTML,
+saves the run/report to the DB by date and records the ledger:
+
+```bash
+# live (China ETF via Sina; can use eastmoney/akshare/yahoo/stooq)
+python -m engine etf 510300 --name "沪深300ETF" --sector broad_market \
+    --benchmark 510050 --price-provider sina --start 20230101 \
+    --out reports/510300_full.html
+
+# offline/deterministic (pre-fetched FRED snapshot + local OHLCV CSV)
+python -m engine etf 159659 --fred-snapshot data/inputs/159659_fred_prod.json \
+    --price-csv data/inputs/159659_prices.csv --out reports/159659_full.html
+```
+
+Outputs: Markdown + JSON + full HTML in `reports/etf/`, a `RUN-…` row and stored HTML
+in `data/ftea.db`, and a ledger record. `--no-trade` skips the default sizing plan;
+`--capital` sets the illustrative book size.
+
 ### Full report and database
 
 Every run can produce the **same self-contained HTML page**, and the page and all data
@@ -231,7 +252,8 @@ sample snapshot, the decision and every agent report against the JSON schemas).
 | `engine/reporting/full.py` | One self-contained HTML with every run output |
 | `engine/store/` | SQLite persistence for runs, reports, snapshots and ledger |
 | `engine/orchestration/scheduler.py` | Scheduled analysis cycles |
-| `engine/cli.py` | `validate`, `analyze`, `demo`, `ledger`, `import`, `fetch-*`, `evaluate`, `dashboard`, `full-report`, `db`, `narrate`, `schedule`, `version` |
+| `engine/onboarding/` | One-command ETF onboarding (data → agents → HTML → DB → ledger) |
+| `engine/cli.py` | `validate`, `analyze`, `etf`, `demo`, `ledger`, `import`, `fetch-*`, `evaluate`, `dashboard`, `full-report`, `db`, `narrate`, `schedule`, `version` |
 | `config/` | Scoring weights/thresholds and risk/data limits |
 | `data/samples/` | Deterministic fixtures + `generate_sample.py` |
 | `scripts/validate_schemas.py` | Schema + pipeline validation for CI |

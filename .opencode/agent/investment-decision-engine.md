@@ -126,5 +126,6 @@ Your objective is disciplined, evidence-based, risk-adjusted investment decision
 - **FR-006 / FR-007** — a risk veto or failed audit cannot be overridden by positive scores.
 - **FR-012 / FR-012a / FR-013 / FR-014** — every run can produce the same full HTML page and is persisted by `run_date`; scheduled cycles do this automatically.
 - **FR-019** — human approval is mandatory before execution.
+- **FR-020** — a new ETF ticker can be onboarded end to end (`etf` command) into the same decision pipeline.
 
 Recorded production call (2026-12-18): **HOLD** (+0.152, confidence 0.559). See `docs/requirements.md` and `docs/traceability.md` for change rules.

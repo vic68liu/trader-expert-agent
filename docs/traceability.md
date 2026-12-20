@@ -23,6 +23,7 @@ Maps requirements (`docs/requirements.md`) to implementation, tests and artifact
 | FR-016 | `engine/config.py`, `config/*.json` | config defaults used across tests |
 | FR-017 | `.github/workflows/ci.yml`, `scripts/validate_schemas.py` | CI run |
 | FR-018 | `engine/providers/*`, `config/fred.example.json` | provider tests; real 159659 snapshot |
+| FR-020 | `engine/onboarding/etf.py`, `engine/cli.py etf` | `tests/test_onboarding.py`; live 510300 run |
 | FR-019 | `AGENTS.md`, agent prompts | report footers/disclaimers |
 | NFR-001 | stdlib runtime; optional `akshare`/`dev` extras | `pyproject.toml` |
 | NFR-002 | deterministic engine + fixtures | `tests/`, `data/samples/generate_sample.py` |

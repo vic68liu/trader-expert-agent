@@ -92,6 +92,7 @@ python -m engine evaluate
 python -m engine dashboard --result reports/demo_result.json --out reports/dashboard.html
 python -m engine narrate --result reports/demo_result.json --out reports/narrative.md
 python -m engine schedule <snapshot> --portfolio <portfolio> --iterations 1
+python -m engine etf 510300 --name "沪深300ETF" --price-provider sina --out reports/510300_full.html
 python -m engine full-report --result <result.json> --snapshot <snapshot> --out reports/full.html
 python -m engine analyze <snapshot> --db data/ftea.db --full-html reports/full.html
 python -m engine db save --result <result.json> --snapshot <snapshot> --path data/ftea.db

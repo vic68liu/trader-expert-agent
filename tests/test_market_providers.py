@@ -1,6 +1,12 @@
 import unittest
 
-from engine.providers import AkShareConnector, EastmoneyConnector, ProviderError, get_price_provider
+from engine.providers import (
+    AkShareConnector,
+    EastmoneyConnector,
+    ProviderError,
+    SinaConnector,
+    get_price_provider,
+)
 from engine.providers.market import StooqConnector, YahooFinanceConnector
 
 
@@ -139,12 +145,39 @@ class EastmoneyTests(unittest.TestCase):
             connector.price_history("159659")
 
 
+def sina_fetcher(url, params):
+    return [
+        {"day": "2026-12-16", "open": "3.90", "high": "3.95", "low": "3.88", "close": "3.93", "volume": "1000"},
+        {"day": "2026-12-17", "open": "3.93", "high": "3.98", "low": "3.91", "close": "3.96", "volume": "1100"},
+        {"day": "2026-12-18", "open": "3.96", "high": "4.01", "low": "3.94", "close": "4.00", "volume": "1200"},
+    ]
+
+
+class SinaTests(unittest.TestCase):
+    def test_symbol_prefix(self):
+        self.assertEqual(SinaConnector.symbol("510300"), "sh510300")
+        self.assertEqual(SinaConnector.symbol("159659"), "sz159659")
+
+    def test_parses_and_filters(self):
+        connector = SinaConnector(fetcher=sina_fetcher)
+        bars = connector.price_history("510300", "20261217", "20261218")
+        self.assertEqual(len(bars), 2)
+        self.assertEqual(bars[-1]["date"], "2026-12-18")
+        self.assertEqual(bars[-1]["close"], 4.0)
+
+    def test_bad_payload(self):
+        connector = SinaConnector(fetcher=lambda url, params: {"error": "x"})
+        with self.assertRaises(ProviderError):
+            connector.price_history("510300")
+
+
 class ProviderRegistryTests(unittest.TestCase):
     def test_known_provider(self):
         self.assertIsInstance(get_price_provider("yahoo"), YahooFinanceConnector)
         self.assertIsInstance(get_price_provider("stooq"), StooqConnector)
         self.assertIsInstance(get_price_provider("akshare"), AkShareConnector)
         self.assertIsInstance(get_price_provider("eastmoney"), EastmoneyConnector)
+        self.assertIsInstance(get_price_provider("sina"), SinaConnector)
 
     def test_unknown_provider(self):
         with self.assertRaises(ProviderError):
