@@ -6,6 +6,7 @@ Defaults live in code; optional JSON files in ``config/`` may override them.
 from __future__ import annotations
 
 import json
+import os
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Mapping
@@ -54,6 +55,7 @@ class EngineConfig:
     thresholds: dict[str, float] = field(default_factory=lambda: dict(DEFAULT_THRESHOLDS))
     risk_limits: dict[str, float] = field(default_factory=lambda: dict(DEFAULT_RISK_LIMITS))
     data_limits: dict[str, Any] = field(default_factory=lambda: json.loads(json.dumps(DEFAULT_DATA_LIMITS)))
+    reference_now: str | None = field(default_factory=lambda: os.environ.get("FTEA_REFERENCE_NOW"))
 
     def normalized_weights(self) -> dict[str, float]:
         total = sum(self.weights.values())

@@ -1,0 +1,32 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        python-version: ["3.10", "3.11", "3.12"]
+    env:
+      FTEA_REFERENCE_NOW: "2026-12-20T00:00:00Z"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "${{ matrix.python-version }}"
+      - name: Install
+        run: |
+          python -m pip install --upgrade pip
+          pip install -e ".[dev]"
+      - name: Unit and integration tests
+        run: python -m unittest discover -s tests -v
+      - name: Acceptance scenarios
+        run: python -m engine evaluate
+      - name: Demo pipeline
+        run: python -m engine demo
+      - name: Schema validation
+        run: python scripts/validate_schemas.py

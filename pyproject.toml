@@ -12,7 +12,7 @@ license = { text = "MIT" }
 dependencies = []
 
 [project.optional-dependencies]
-dev = ["jsonschema>=4.20"]
+dev = ["jsonschema>=4.20", "referencing>=0.30"]
 
 [project.scripts]
 ftea = "engine.cli:main"

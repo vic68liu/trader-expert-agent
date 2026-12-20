@@ -85,6 +85,9 @@ python -m engine ledger evaluate --prices prices.json --ledger data/ledger
 # inspect and score
 python -m engine ledger list --ledger data/ledger
 python -m engine ledger performance --ledger data/ledger
+
+# replay archived snapshots chronologically (no hindsight)
+python -m engine ledger backfill --snapshot-dir archive/ --ledger data/ledger
 ```
 
 `performance` reports win rate, profit factor, average/total return, max drawdown,
@@ -105,11 +108,16 @@ python -m engine fetch-fred --config config/fred.example.json --out snapshot.jso
 
 # US Treasury General Account (no key required)
 python -m engine fetch-tga --out tga.json
+
+# Price history from a market provider (Yahoo Finance or Stooq)
+python -m engine fetch-prices --provider yahoo --ticker SPY --ticker QQQ --out prices.json
+python -m engine fetch-prices --provider stooq --ticker spy.us --out prices.json
 ```
 
 - `engine/providers/csv_json.py` — long-format metrics and OHLCV price CSVs.
 - `engine/providers/fred.py` — `latest` / `change` / `yoy` transforms.
 - `engine/providers/treasury.py` — Fiscal Data TGA balance.
+- `engine/providers/market.py` — Yahoo Finance and Stooq price history.
 - `engine/providers/akshare.py` — optional China market prices (`pip install akshare`).
 - `engine/providers/builder.py` — merges metrics and price history into a snapshot.
 
@@ -138,6 +146,8 @@ python -m engine dashboard --result reports/demo_result.json --out reports/dashb
 # guardrailed narrative (deterministic, or feed the prompt to an LLM)
 python -m engine narrate --result reports/demo_result.json --out reports/narrative.md
 python -m engine narrate --result reports/demo_result.json --prompt-only
+python -m engine narrate --result reports/demo_result.json --narrator-cmd "my-llm-cli"
+python -m engine narrate --result reports/demo_result.json --llm-url https://api.example/v1/chat/completions --llm-model my-model
 
 # run scheduled cycles: writes a report + ledger entries each cycle
 python -m engine schedule data/samples/market_snapshot_sample.json \
@@ -147,7 +157,15 @@ python -m engine schedule data/samples/market_snapshot_sample.json \
 ```
 
 The narrative guardrail rejects any text that drops or contradicts the engine
-decision, so an LLM can write prose but cannot change the recommendation.
+decision, so an LLM can write prose but cannot change the recommendation. External
+narrators are configured with `--narrator-cmd` / `--llm-url` or the `FTEA_*`
+environment variables.
+
+### CI
+
+`.github/workflows/ci.yml` runs, on Python 3.10–3.12: the unit suite, the acceptance
+scenarios, the demo pipeline, and `scripts/validate_schemas.py` (which validates the
+sample snapshot, the decision and every agent report against the JSON schemas).
 
 ### Engine layout
 
@@ -162,8 +180,8 @@ decision, so an LLM can write prose but cannot change the recommendation.
 | `engine/scoring/` | Decision hierarchy, weights, conflicts, scenarios |
 | `engine/orchestration/` | End-to-end pipeline |
 | `engine/reporting/` | Markdown research report |
-| `engine/ledger/` | Append-only recommendation ledger + outcome evaluation |
-| `engine/providers/` | CSV/JSON importer, FRED, US Treasury TGA, optional AkShare |
+| `engine/ledger/` | Append-only recommendation ledger, outcome evaluation and backfill |
+| `engine/providers/` | CSV/JSON, FRED, Treasury TGA, Yahoo/Stooq, optional AkShare |
 | `engine/evaluation/` | Acceptance-scenario harness (correctness, gates, reproducibility) |
 | `engine/narrative/` | Guardrailed narrative (deterministic or external LLM) |
 | `engine/reporting/dashboard.py` | Static HTML monitoring dashboard |
@@ -171,7 +189,8 @@ decision, so an LLM can write prose but cannot change the recommendation.
 | `engine/cli.py` | `validate`, `analyze`, `demo`, `ledger`, `import`, `fetch-fred`, `fetch-tga`, `evaluate`, `dashboard`, `narrate`, `schedule`, `version` |
 | `config/` | Scoring weights/thresholds and risk/data limits |
 | `data/samples/` | Deterministic fixtures + `generate_sample.py` |
-| `tests/` | 40+ unit and integration tests |
+| `scripts/validate_schemas.py` | Schema + pipeline validation for CI |
+| `tests/` | 90+ unit, integration and acceptance tests |
 
 The agent prompts and the engine share the same contracts in `schemas/`; the engine is
 the deterministic floor, and the agents provide reasoning and narrative on top.
@@ -192,18 +211,17 @@ Delivered:
 - Nine opencode agents (prompt layer) + skill + orchestration docs.
 - Data contracts (`schemas/`) shared by agents and engine.
 - Working Python engine: validation, indicators, portfolio risk, backtesting, rule-based specialists, decision engine, reporting, CLI.
-- Provider connectors (CSV/JSON, FRED, US Treasury TGA, optional AkShare).
-- Append-only recommendation ledger + performance evaluation.
+- Provider connectors (CSV/JSON, FRED, US Treasury TGA, Yahoo Finance, Stooq, optional AkShare).
+- Append-only recommendation ledger, performance evaluation and chronological backfill.
 - Acceptance-scenario evaluation harness.
-- HTML dashboard, guardrailed narrative layer and scheduled cycles.
-- Deterministic sample data and a 77-test suite.
+- HTML dashboard, guardrailed narrative (deterministic or external LLM) and scheduled cycles.
+- Deterministic sample data, a 92-test suite and GitHub Actions CI.
 
-Next milestones:
+Possible next steps:
 
-1. Additional market-data providers (equities/FX/commodities) behind the same connector interface.
-2. LLM-backed agents wired to `narrate` (engine remains the authoritative decision).
-3. Historical backfill of the ledger from archived snapshots for longer performance samples.
-4. Packaging/CI: run `unittest`, `evaluate` and schema validation on every push.
+1. More provider coverage (exchange calendars, FX/crypto) behind the same interface.
+2. CI caching and a packaged release.
+3. Live deployment of the scheduler and dashboard to a small host.
 
 ## Safety
 

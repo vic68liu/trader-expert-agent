@@ -54,7 +54,7 @@ The deterministic Python engine (stdlib only) implements the agents' math and ga
 - `engine/agents/` — rule-based macro, liquidity, bond, equity, technical, risk, auditor.
 - `engine/scoring/decision.py` — decision hierarchy, weights, conflicts, scenarios.
 - `engine/ledger/` — append-only recommendation ledger + outcome evaluation.
-- `engine/providers/` — CSV/JSON importer, FRED, Treasury TGA, optional AkShare.
+- `engine/providers/` — CSV/JSON, FRED, Treasury TGA, Yahoo/Stooq, optional AkShare.
 - `engine/evaluation/` — acceptance-scenario harness for correctness and safety.
 - `engine/narrative/` — guardrailed narrative; external narrators cannot change the decision.
 - `engine/reporting/dashboard.py` — static HTML dashboard.
@@ -70,15 +70,22 @@ python -m engine analyze <snapshot> --portfolio <portfolio> --trade <trade> --ou
 python -m engine ledger record <snapshot> --portfolio <portfolio> [--trade <trade>]
 python -m engine ledger evaluate --snapshot <snapshot> --ledger data/ledger
 python -m engine ledger performance --ledger data/ledger
+python -m engine ledger backfill --snapshot-dir archive/ --ledger data/ledger
 python -m engine import metrics.csv --price SPY=spy.csv --out snapshot.json
 python -m engine fetch-fred --config config/fred.example.json --out snapshot.json
 python -m engine fetch-tga --out tga.json
+python -m engine fetch-prices --provider yahoo --ticker SPY --out prices.json
 python -m engine evaluate
 python -m engine dashboard --result reports/demo_result.json --out reports/dashboard.html
 python -m engine narrate --result reports/demo_result.json --out reports/narrative.md
 python -m engine schedule <snapshot> --portfolio <portfolio> --iterations 1
 python -m unittest discover -s tests -v
+python scripts/validate_schemas.py
 ```
+
+CI (`.github/workflows/ci.yml`) runs the tests, `evaluate`, `demo` and schema
+validation on Python 3.10–3.12 with `FTEA_REFERENCE_NOW` pinned for deterministic
+fixtures.
 
 The narrative guardrail must remain intact: an external narrator may never override
 or omit the engine decision.

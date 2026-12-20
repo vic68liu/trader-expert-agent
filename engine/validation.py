@@ -141,7 +141,7 @@ def validate_snapshot(
     now: Any | None = None,
 ) -> ValidationResult:
     config = config or EngineConfig()
-    reference = parse_datetime(now) or datetime.now(timezone.utc)
+    reference = parse_datetime(now) or parse_datetime(config.reference_now) or datetime.now(timezone.utc)
     issues: list[Issue] = []
     result = ValidationResult(status="", gate="", completeness=0.0, issues=issues)
 

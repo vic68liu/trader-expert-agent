@@ -12,11 +12,19 @@ from .config import load_config
 from .evaluation import run_evaluation
 from .ledger import (
     RecommendationLedger,
+    backfill,
     build_recommendations,
     evaluate_recommendations,
     performance_summary,
 )
-from .narrative import build_prompt, narrate
+from .narrative import (
+    NarrativeGuardrailError,
+    build_prompt,
+    command_narrator,
+    http_narrator,
+    narrate,
+    narrator_from_env,
+)
 from .orchestration.pipeline import run_from_files
 from .orchestration.scheduler import run_cycle, run_loop
 from .providers import (
@@ -24,6 +32,7 @@ from .providers import (
     ProviderError,
     TreasuryConnector,
     build_snapshot,
+    get_price_provider,
     import_file,
     load_long_records,
     load_price_csv,
@@ -248,7 +257,21 @@ def cmd_narrate(args: argparse.Namespace) -> int:
     if args.prompt_only:
         print(build_prompt(result))
         return 0
-    narrative = narrate(result)
+    narrator = None
+    if args.narrator_cmd:
+        narrator = command_narrator(args.narrator_cmd)
+    elif args.llm_url:
+        narrator = http_narrator(args.llm_url, args.llm_model or "gpt-4o-mini", args.llm_api_key)
+    else:
+        narrator = narrator_from_env()
+    try:
+        narrative = narrate(result, narrator)
+    except NarrativeGuardrailError as exc:
+        print(f"narrative guardrail rejected the output: {exc}", file=sys.stderr)
+        return 1
+    except Exception as exc:
+        print(f"narrator error: {exc}", file=sys.stderr)
+        return 1
     if args.json:
         print(json.dumps(narrative, indent=2))
     elif args.out:
@@ -296,6 +319,47 @@ def cmd_evaluate(args: argparse.Namespace) -> int:
             print(f"[{status}] {result['scenario']}: {result['detail']}")
         print(f"\n{summary['passed']}/{summary['total']} scenarios passed")
     return 0 if summary["failed"] == 0 else 1
+
+
+def cmd_fetch_prices(args: argparse.Namespace) -> int:
+    try:
+        connector = get_price_provider(args.provider)
+        price_history = {}
+        for ticker in args.ticker:
+            if args.provider == "yahoo":
+                price_history[ticker] = connector.price_history(ticker, args.range, args.interval)
+            else:
+                price_history[ticker] = connector.price_history(ticker)
+    except ProviderError as exc:
+        print(f"price provider error: {exc}", file=sys.stderr)
+        return 1
+    snapshot = build_snapshot(
+        price_history=price_history,
+        timestamp=args.timestamp,
+        dataset_id=args.dataset_id,
+        metadata={"provider": args.provider, "currency": "USD", "data_quality": "pending"},
+    )
+    target = write_snapshot(snapshot, args.out)
+    print(f"wrote {target} ({len(price_history)} series)")
+    return 0
+
+
+def cmd_ledger_backfill(args: argparse.Namespace) -> int:
+    paths: list[Path] = []
+    if args.snapshot_dir:
+        paths.extend(sorted(Path(args.snapshot_dir).glob("*.json")))
+    paths.extend(Path(path) for path in (args.snapshot or []))
+    if not paths:
+        print("provide --snapshot and/or --snapshot-dir", file=sys.stderr)
+        return 2
+    snapshots = [_read_json(str(path)) for path in paths]
+    portfolio = _read_json(args.portfolio) if args.portfolio else None
+    trade = _read_json(args.trade) if args.trade else None
+    ledger = RecommendationLedger(args.ledger)
+    summary = backfill(ledger, snapshots, portfolio, trade, load_config(args.config))
+    summary["performance"] = performance_summary(ledger)
+    print(json.dumps(summary, indent=2, default=str))
+    return 0
 
 
 def cmd_version(args: argparse.Namespace) -> int:
@@ -359,6 +423,15 @@ def build_parser() -> argparse.ArgumentParser:
     ledger_list.add_argument("--ledger", default=ledger_default)
     ledger_list.set_defaults(func=cmd_ledger_list)
 
+    backfill_cmd = ledger_sub.add_parser("backfill", help="replay archived snapshots chronologically")
+    backfill_cmd.add_argument("--snapshot", action="append", help="snapshot JSON (repeatable)")
+    backfill_cmd.add_argument("--snapshot-dir", help="directory of snapshot JSON files")
+    backfill_cmd.add_argument("--portfolio")
+    backfill_cmd.add_argument("--trade")
+    backfill_cmd.add_argument("--config")
+    backfill_cmd.add_argument("--ledger", default=ledger_default)
+    backfill_cmd.set_defaults(func=cmd_ledger_backfill)
+
     importer = subparsers.add_parser("import", help="import CSV/JSON metrics (and price CSVs) into a snapshot")
     importer.add_argument("input")
     importer.add_argument("--out", required=True)
@@ -374,6 +447,16 @@ def build_parser() -> argparse.ArgumentParser:
     fred.add_argument("--api-key", help="defaults to FRED_API_KEY")
     fred.add_argument("--out", required=True)
     fred.set_defaults(func=cmd_fetch_fred)
+
+    fetch_prices = subparsers.add_parser("fetch-prices", help="fetch price history from a market provider")
+    fetch_prices.add_argument("--provider", choices=["yahoo", "stooq"], default="yahoo")
+    fetch_prices.add_argument("--ticker", action="append", required=True)
+    fetch_prices.add_argument("--range", default="2y")
+    fetch_prices.add_argument("--interval", default="1d")
+    fetch_prices.add_argument("--timestamp")
+    fetch_prices.add_argument("--dataset-id")
+    fetch_prices.add_argument("--out", required=True)
+    fetch_prices.set_defaults(func=cmd_fetch_prices)
 
     tga = subparsers.add_parser("fetch-tga", help="fetch the US Treasury General Account balance")
     tga.add_argument("--out", required=True)
@@ -400,6 +483,10 @@ def build_parser() -> argparse.ArgumentParser:
     narrate_cmd.add_argument("--out")
     narrate_cmd.add_argument("--json", action="store_true")
     narrate_cmd.add_argument("--prompt-only", action="store_true", help="print the LLM prompt instead")
+    narrate_cmd.add_argument("--narrator-cmd", help="external command that reads the prompt on stdin")
+    narrate_cmd.add_argument("--llm-url", help="OpenAI-compatible chat-completions URL")
+    narrate_cmd.add_argument("--llm-model", help="model name for --llm-url")
+    narrate_cmd.add_argument("--llm-api-key", help="API key for --llm-url (or FTEA_LLM_API_KEY)")
     narrate_cmd.set_defaults(func=cmd_narrate)
 
     schedule = subparsers.add_parser("schedule", help="run analysis cycles on an interval")

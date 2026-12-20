@@ -45,6 +45,8 @@ python data/samples/generate_sample.py   # regenerate deterministic fixtures
 python -m engine import metrics.csv --price SPY=spy.csv --out snapshot.json
 python -m engine fetch-fred --config config/fred.example.json --out snapshot.json   # needs FRED_API_KEY
 python -m engine fetch-tga --out tga.json
+python -m engine fetch-prices --provider yahoo --ticker SPY --out prices.json
+python scripts/validate_schemas.py
 ```
 
 ## Ledger
@@ -53,9 +55,12 @@ python -m engine fetch-tga --out tga.json
 python -m engine ledger record <snapshot> [--portfolio ...] [--trade ...]
 python -m engine ledger evaluate --snapshot <snapshot> --ledger data/ledger
 python -m engine ledger performance --ledger data/ledger
+python -m engine ledger backfill --snapshot-dir archive/ --ledger data/ledger
 ```
 
-Recommendations are immutable; outcomes go in a separate append-only file.
+Recommendations are immutable; outcomes go in a separate append-only file. Backfill
+processes snapshots chronologically and evaluates before recording, so there is no
+hindsight.
 
 ## Rules when extending
 
