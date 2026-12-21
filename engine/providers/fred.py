@@ -9,7 +9,8 @@ from .http import Fetcher, fetch_json
 from .models import ProviderError, make_metric
 
 FRED_OBSERVATIONS_URL = "https://api.stlouisfed.org/fred/series/observations"
-TRANSFORM_LIMITS = {"latest": 1, "change": 2, "yoy": 13}
+YOY_PERIODS = {"monthly": 13, "quarterly": 5, "weekly": 53, "daily": 252, "annual": 2}
+TRANSFORM_LIMITS = {"latest": 1, "change": 2}
 
 
 class FredConnector:
@@ -65,9 +66,12 @@ class FredConnector:
         frequency: str | None = "monthly",
         transform: str = "latest",
     ) -> dict[str, Any]:
-        if transform not in TRANSFORM_LIMITS:
+        if transform not in TRANSFORM_LIMITS and transform != "yoy":
             raise ProviderError(f"unsupported transform: {transform}")
-        needed = TRANSFORM_LIMITS[transform]
+        if transform == "yoy":
+            needed = YOY_PERIODS.get((frequency or "monthly").lower(), 13)
+        else:
+            needed = TRANSFORM_LIMITS[transform]
         observations = self.observations(series_id, needed)
         if transform == "yoy" and len(observations) < needed:
             raise ProviderError(f"not enough observations for yoy on {series_id}")

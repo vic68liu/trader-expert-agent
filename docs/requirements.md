@@ -69,6 +69,7 @@ IDs instead of renumbering.
 | FR-046 | Technical analysis records price source, adjustment method, indicator parameters and score components; unknown adjustment caps confidence at 0.80. |
 | FR-047 | Backtest audit records start/end dates, bars, costs, slippage, benchmark, in-sample/out-of-sample and walk-forward availability. |
 | FR-048 | Reports expose data provenance (value/date/source/URL), accurate field names (`usd_broad_trend`), and separate execution vs analysis status for agents. |
+| FR-049 | FRED `yoy` uses frequency-aware lookbacks (monthly 13, quarterly 5, weekly 53, daily 252). Quarterly GDP must not be computed from 13 quarters; otherwise the macro regime is invalid. |
 
 ## 5. Memory, evaluation and reporting
 

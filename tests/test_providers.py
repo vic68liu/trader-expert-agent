@@ -107,6 +107,16 @@ class FredTests(unittest.TestCase):
         entry = connector.metric("X", "data.macro.x", "percent", "monthly", "yoy")
         self.assertAlmostEqual(entry["metric"]["value"], 10.0)
 
+    def test_quarterly_yoy_uses_five_observations(self):
+        def quarterly_fetcher(url, params):
+            values = [110.0, 108.0, 106.0, 104.0, 100.0]
+            limit = int(params.get("limit", 1))
+            return {"observations": [{"date": f"2026-{index:02d}-01", "value": str(value)} for index, value in enumerate(values[:limit])]}
+
+        connector = FredConnector(api_key="test", fetcher=quarterly_fetcher)
+        entry = connector.metric("GDPC1", "data.macro.us_gdp_growth", "percent_yoy", "quarterly", "yoy")
+        self.assertAlmostEqual(entry["metric"]["value"], 10.0)
+
     def test_missing_key(self):
         connector = FredConnector(api_key=None, fetcher=fred_fetcher)
         connector.api_key = None

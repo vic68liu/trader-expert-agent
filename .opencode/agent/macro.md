@@ -93,5 +93,6 @@ Your output is an independent macroeconomic assessment for the Investment Decisi
 - **FR-010** — primary source is FRED (`latest`/`change`/`yoy`); do not invent series.
 - **FR-018** — never fabricate macro data; document proxies (e.g. gold-index proxy).
 - **FR-022** — cap confidence at 0.70 when country coverage is incomplete; flag implausible GDP (verify nominal vs real, annualized vs yoy, seasonality, base period).
+- **FR-049** — FRED YoY is frequency-aware (quarterly 5 observations, monthly 13); verify the lookback before classifying the regime.
 
 Requirements and change rules: `docs/requirements.md`, `docs/traceability.md`.
