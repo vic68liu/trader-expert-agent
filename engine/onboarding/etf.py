@@ -7,6 +7,7 @@ the standard full HTML page and persist the run/report to SQLite by date.
 
 from __future__ import annotations
 
+import copy
 import json
 from datetime import datetime, timezone
 from pathlib import Path
@@ -175,6 +176,7 @@ def run_etf(
     sector: str | None = None,
     benchmark: str | None = None,
     capital: float = 1_000_000.0,
+    portfolio: Mapping[str, Any] | None = None,
     with_trade: bool = True,
     config: EngineConfig | None = None,
     report_dir: str | Path = "reports/etf",
@@ -207,14 +209,19 @@ def run_etf(
         timestamp=timestamp,
     )
 
-    portfolio = {
-        "capital": capital,
-        "positions": [],
-        "assumed": True,
-        "risk_limits": dict(config.risk_limits),
-    }
+    if portfolio is not None:
+        managed_portfolio = copy.deepcopy(dict(portfolio))
+        managed_portfolio.setdefault("capital", capital)
+        managed_portfolio.setdefault("assumed", False)
+    else:
+        managed_portfolio = {
+            "capital": capital,
+            "positions": [],
+            "assumed": True,
+            "risk_limits": dict(config.risk_limits),
+        }
     trade = default_trade(bars, ticker) if with_trade else None
-    result = run_analysis(snapshot, portfolio, trade, config)
+    result = run_analysis(snapshot, managed_portfolio, trade, config)
 
     stamp = datetime.now(timezone.utc).strftime("%Y%m%d-%H%M%S")
     target_dir = Path(report_dir)

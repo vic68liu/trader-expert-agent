@@ -1,24 +1,24 @@
 {
   "159659": {
-    "source": "local instrument master (verify against exchange/provider)",
-    "official_name": "招商纳斯达克100ETF(QDII)",
+    "source": "Eastmoney fund page (pingzhongdata/F10)",
+    "official_name": "纳斯达克100ETF招商",
     "exchange": "SZSE",
     "instrument_type": "etf",
     "currency": "CNY",
-    "underlying_index": "NASDAQ-100 Index",
-    "aum": null,
-    "expense_ratio": null,
+    "underlying_index": "纳斯达克100指数",
+    "aum": 10274000000.0,
+    "expense_ratio": 0.005,
     "tracking_error": null
   },
   "510300": {
-    "source": "local instrument master (verify against exchange/provider)",
-    "official_name": "华泰柏瑞沪深300ETF",
+    "source": "Eastmoney fund page (pingzhongdata/F10)",
+    "official_name": "沪深300ETF华泰柏瑞",
     "exchange": "SSE",
     "instrument_type": "etf",
     "currency": "CNY",
-    "underlying_index": "CSI 300 Index",
-    "aum": null,
-    "expense_ratio": null,
+    "underlying_index": "沪深300指数",
+    "aum": 106879000000.0,
+    "expense_ratio": 0.0015,
     "tracking_error": null
   },
   "510050": {

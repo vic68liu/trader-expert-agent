@@ -70,6 +70,7 @@ IDs instead of renumbering.
 | FR-047 | Backtest audit records start/end dates, bars, costs, slippage, benchmark, in-sample/out-of-sample and walk-forward availability. |
 | FR-048 | Reports expose data provenance (value/date/source/URL), accurate field names (`usd_broad_trend`), and separate execution vs analysis status for agents. |
 | FR-049 | FRED `yoy` uses frequency-aware lookbacks (monthly 13, quarterly 5, weekly 53, daily 252). Quarterly GDP must not be computed from 13 quarters; otherwise the macro regime is invalid. |
+| FR-050 | ETF profile enrichment: `fetch-profile --update-master` parses official name, AUM, management fee and tracked index from Eastmoney fund pages (null if unparseable). Onboarding accepts a confirmed `--portfolio` file; only the default book is marked assumed. |
 
 ## 5. Memory, evaluation and reporting
 
@@ -128,6 +129,11 @@ IDs instead of renumbering.
   (`NOT_AUTHORIZED`) and the score is diagnostic only. AQA is split into technical /
   business / investment-eligibility layers; critical failure makes AQA FAIL, and the
   Markdown/full HTML include every AQA check. 145 tests pass.
+- Blocker resolution: FRED quarterly YoY fixed (GDP 2.29%, GDP critical cleared);
+  `fetch-profile` filled verified 159659/510300 AUM and expense from Eastmoney;
+  onboarding accepts a confirmed `--portfolio`. Both canonical runs are now
+  **HOLD, eligibility RESTRICTED, AQA PASS** (PASS/PASS/ELIGIBLE), critical_issues
+  empty, candidate authorized. 510300 equity score 0.2 (benchmark relative strength).
 - DB `data/ftea.db` holds runs for 2026-12-18, each with its stored HTML page.
 - Local web UI (`python -m engine serve`) lets a user enter an instrument number and
   returns the same stored full page; example onboarded: 510300.

@@ -56,6 +56,24 @@ class OnboardingTests(unittest.TestCase):
         self.assertGreater(trade["risk_per_trade"], 0)
         self.assertLessEqual(trade["risk_per_trade"], 0.01)
 
+    def test_run_etf_with_confirmed_portfolio_is_not_assumed(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            prices = root / "510300.csv"
+            write_prices(prices)
+            summary = run_etf(
+                "510300",
+                fred_snapshot=str(SAMPLE),
+                price_csv=str(prices),
+                portfolio={"capital": 1_000_000, "positions": []},
+                report_dir=root / "reports",
+                db_path=None,
+                ledger_dir=root / "ledger",
+            )
+            result = json.loads(Path(summary["json"]).read_text(encoding="utf-8"))
+            self.assertFalse(result["reports"]["risk"]["portfolio_assumed"])
+            self.assertNotEqual(result["reports"]["risk"]["risk_decision"], "INSUFFICIENT_DATA")
+
     def test_run_etf_end_to_end(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)

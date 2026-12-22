@@ -53,6 +53,7 @@ Maps requirements (`docs/requirements.md`) to implementation, tests and artifact
 | FR-047 | `engine/agents/auditor.py` | `tests/test_v13_integrity.py` |
 | FR-048 | `engine/reporting/report.py`, `engine/reporting/full.py` | `tests/test_v13_integrity.py` |
 | FR-049 | `engine/providers/fred.py` | `tests/test_providers.py` |
+| FR-050 | `engine/providers/profile.py`, `engine/instruments.py`, `engine/onboarding/etf.py` | `tests/test_profile.py`, `tests/test_onboarding.py` |
 | FR-019 | `AGENTS.md`, agent prompts | report footers/disclaimers |
 | NFR-001 | stdlib runtime; optional `akshare`/`dev` extras | `pyproject.toml` |
 | NFR-002 | deterministic engine + fixtures | `tests/`, `data/samples/generate_sample.py` |

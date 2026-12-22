@@ -41,6 +41,7 @@ from .providers import (
     write_snapshot,
 )
 from .providers.csv_json import metrics_from_records
+from .providers.profile import fetch_etf_profile, update_master
 from .reporting.full import build_full_report, write_full_report
 from .store import (
     connect as db_connect,
@@ -543,6 +544,7 @@ def cmd_etf(args: argparse.Namespace) -> int:
             sector=args.sector,
             benchmark=args.benchmark,
             capital=args.capital,
+            portfolio=_read_json(args.portfolio) if args.portfolio else None,
             with_trade=not args.no_trade,
             config=load_config(args.config),
             report_dir=args.reports,
@@ -586,6 +588,22 @@ def cmd_aqa(args: argparse.Namespace) -> int:
     summary = run_aqa(result)
     print(json.dumps(summary, indent=2))
     return 0 if summary["status"] == "PASS" else 1
+
+
+def cmd_fetch_profile(args: argparse.Namespace) -> int:
+    profiles = []
+    for ticker in args.ticker:
+        try:
+            profile = fetch_etf_profile(ticker)
+        except ProviderError as exc:
+            print(f"profile error for {ticker}: {exc}", file=sys.stderr)
+            return 1
+        profiles.append(profile)
+        if args.update_master:
+            path = update_master(ticker, profile, args.master)
+            print(f"updated {path} with {ticker}")
+    print(json.dumps(profiles, indent=2, ensure_ascii=False))
+    return 0
 
 
 def cmd_version(args: argparse.Namespace) -> int:
@@ -815,6 +833,7 @@ def build_parser() -> argparse.ArgumentParser:
     etf.add_argument("--start")
     etf.add_argument("--end")
     etf.add_argument("--capital", type=float, default=1_000_000.0)
+    etf.add_argument("--portfolio", help="confirmed portfolio JSON (otherwise assumed default)")
     etf.add_argument("--no-trade", action="store_true", help="skip the default sizing plan")
     etf.add_argument("--config")
     etf.add_argument("--reports", default=str(Path("reports") / "etf"))
@@ -837,6 +856,12 @@ def build_parser() -> argparse.ArgumentParser:
     serve.add_argument("--capital", type=float, default=1_000_000.0)
     serve.add_argument("--no-trade", action="store_true")
     serve.set_defaults(func=cmd_serve)
+
+    profile = subparsers.add_parser("fetch-profile", help="fetch ETF identity/AUM/fee/index from Eastmoney")
+    profile.add_argument("--ticker", action="append", required=True)
+    profile.add_argument("--update-master", action="store_true")
+    profile.add_argument("--master", help="instrument master path (default config/instruments.json)")
+    profile.set_defaults(func=cmd_fetch_profile)
 
     aqa = subparsers.add_parser("aqa", help="run deterministic Agent Quality Assurance on a result")
     aqa.add_argument("--result", required=True)
