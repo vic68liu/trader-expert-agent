@@ -176,6 +176,8 @@ def _analyze_ticker(snapshot: Mapping[str, Any], ticker: str) -> dict[str, Any]:
     price_meta = entry.get("price") if isinstance(entry.get("price"), Mapping) else {}
     price_source = price_meta.get("source") or "unknown"
     price_date = price_meta.get("observation_date")
+    identity_status = entry.get("identity_status") or "UNVERIFIED"
+    analysis_scope = "FORMAL" if identity_status == "VERIFIED" else "DIAGNOSTIC_ONLY"
 
     return {
         "ticker": ticker,
@@ -183,6 +185,8 @@ def _analyze_ticker(snapshot: Mapping[str, Any], ticker: str) -> dict[str, Any]:
         "price_source": price_source,
         "price_observation_date": price_date,
         "adjustment": "unknown",
+        "identity_status": identity_status,
+        "analysis_scope": analysis_scope,
         "trend": {"daily": daily_trend, "weekly": weekly_trend, "monthly": monthly_trend},
         "indicators": {
             "rsi14": None if rsi14 is None else round(rsi14, 2),
@@ -267,6 +271,9 @@ def analyze(snapshot: Mapping[str, Any]) -> dict[str, Any]:
         f"price source {primary.get('price_source')}",
         "adjustment metadata unavailable",
     ]
+    diagnostic_only = primary.get("analysis_scope") == "DIAGNOSTIC_ONLY"
+    if diagnostic_only:
+        report.limitations.append("instrument identity is unverified; technical analysis is DIAGNOSTIC_ONLY")
     report.data_quality = "verified" if primary["limitations"] == [] else "partial"
 
     for item in assets:
@@ -290,6 +297,9 @@ def analyze(snapshot: Mapping[str, Any]) -> dict[str, Any]:
     report.extra.update(
         {
             "ticker": primary["ticker"],
+            "diagnostic_only": diagnostic_only,
+            "analysis_scope": primary.get("analysis_scope"),
+            "identity_status": primary.get("identity_status"),
             "price": primary.get("price"),
             "price_source": primary.get("price_source"),
             "price_observation_date": primary.get("price_observation_date"),

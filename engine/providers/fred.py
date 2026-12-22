@@ -78,18 +78,38 @@ class FredConnector:
         if not observations:
             raise ProviderError(f"no observations for {series_id}")
         latest_date, latest_value = observations[-1]
+        derivation = None
         if transform == "latest":
             value = latest_value
         elif transform == "change":
             if len(observations) < 2:
                 raise ProviderError(f"not enough observations for change on {series_id}")
-            value = latest_value - observations[0][1]
+            base_date, base = observations[-2]
+            value = latest_value - base
+            derivation = {
+                "source_series": series_id,
+                "current_value": latest_value,
+                "previous_value": base,
+                "previous_date": base_date,
+                "formula": "current - previous",
+                "periods": 1,
+                "calculation_status": "VERIFIED",
+            }
         else:
-            base = observations[-needed][1]
+            base_date, base = observations[-needed]
             value = None if base == 0 else (latest_value / base - 1.0) * 100.0
+            derivation = {
+                "source_series": series_id,
+                "current_value": latest_value,
+                "previous_value": base,
+                "previous_date": base_date,
+                "formula": "(current / previous - 1) * 100",
+                "periods": needed,
+                "calculation_status": "VERIFIED",
+            }
         return {
             "field": field,
-            "metric": make_metric(value, latest_date, "FRED", unit, frequency),
+            "metric": make_metric(value, latest_date, "FRED", unit, frequency, derivation=derivation),
         }
 
     def collect(self, specs: Iterable[Mapping[str, Any]]) -> list[dict[str, Any]]:

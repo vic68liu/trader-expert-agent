@@ -45,6 +45,9 @@ class Issue:
         return {"code": self.code, "severity": self.severity, "message": self.message, "field": self.field}
 
 
+DERIVED_FIELDS = ("data.macro.us_gdp_growth", "data.macro.us_cpi_yoy", "data.macro.us_core_pce_yoy")
+
+
 @dataclass
 class ValidationResult:
     status: str
@@ -55,6 +58,8 @@ class ValidationResult:
     issues: list[Issue] = field(default_factory=list)
     missing_fields: list[str] = field(default_factory=list)
     stale_fields: list[str] = field(default_factory=list)
+    derivation_checks: list[dict[str, Any]] = field(default_factory=list)
+    timestamp_alignment_status: str = "VERIFIED"
 
     def to_dict(self) -> dict[str, Any]:
         return {
@@ -63,6 +68,12 @@ class ValidationResult:
             "completeness": round(self.completeness, 4),
             "quality_score": round(self.quality_score, 4),
             "components": {key: round(value, 4) for key, value in self.components.items()},
+            "structural_completeness": round(self.completeness, 4),
+            "source_validity": round(self.components.get("source", 0.0), 4),
+            "calculation_validity": round(self.components.get("calculation", 0.0), 4),
+            "freshness": round(self.components.get("freshness", 0.0), 4),
+            "timestamp_alignment_status": self.timestamp_alignment_status,
+            "derivation_checks": self.derivation_checks,
             "issues": [issue.to_dict() for issue in self.issues],
             "missing_fields": self.missing_fields,
             "stale_fields": self.stale_fields,
@@ -209,6 +220,10 @@ def validate_snapshot(
         parsed_date = parse_datetime(metric.observation_date)
         if parsed_date is not None:
             date_ok += 1
+            if observed_at is not None and parsed_date > observed_at:
+                result.issues.append(
+                    Issue("observation_after_cutoff", MAJOR, f"{path} observation is after the snapshot cutoff", path)
+                )
             if metric.frequency in ("daily", "event"):
                 daily_dates.append(parsed_date)
         else:
@@ -216,6 +231,56 @@ def validate_snapshot(
         age = _metric_age(metric, reference)
         if age is not None and age <= _staleness_limit(metric.frequency, config):
             fresh_ok += 1
+
+    def _raw(path: str) -> Mapping[str, Any] | None:
+        node: Any = snapshot
+        for part in path.split("."):
+            if not isinstance(node, Mapping) or part not in node:
+                return None
+            node = node[part]
+        return node if isinstance(node, Mapping) else None
+
+    for path in DERIVED_FIELDS:
+        raw = _raw(path)
+        if raw is None or raw.get("value") is None:
+            continue
+        derivation = raw.get("derivation") if isinstance(raw.get("derivation"), Mapping) else None
+        status = "MISSING"
+        expected = None
+        formula = derivation.get("formula") if derivation else None
+        if derivation:
+            current = derivation.get("current_value")
+            previous = derivation.get("previous_value")
+            if isinstance(current, (int, float)) and isinstance(previous, (int, float)) and previous != 0:
+                if formula and "current - previous" in formula:
+                    expected = current - previous
+                elif formula and "current / previous" in formula:
+                    expected = (current / previous - 1.0) * 100.0
+                if expected is not None and abs(float(raw["value"]) - expected) <= 0.05:
+                    status = "VERIFIED"
+                else:
+                    status = "MISMATCH"
+            source_series = derivation.get("source_series")
+            periods = derivation.get("periods")
+        else:
+            source_series = None
+            periods = None
+        result.derivation_checks.append(
+            {
+                "field": path,
+                "source_series": source_series,
+                "formula": formula,
+                "periods": periods,
+                "expected": None if expected is None else round(expected, 4),
+                "actual": raw.get("value"),
+                "status": status,
+            }
+        )
+        if status != "VERIFIED":
+            calc_penalty += 0.3
+            result.issues.append(
+                Issue("derivation_unverified", MAJOR, f"derived macro value {path} has no verified derivation ({status})", path)
+            )
 
     total = len(REQUIRED_PATHS)
     result.completeness = present / total
@@ -256,6 +321,11 @@ def validate_snapshot(
             Issue("low_completeness", CRITICAL, f"data completeness {result.completeness:.0%} below minimum {min_completeness:.0%}")
         )
 
+    result.timestamp_alignment_status = (
+        "UNVERIFIED"
+        if any(issue.code in ("timestamp_inconsistency", "future_observation", "observation_after_cutoff") for issue in result.issues)
+        else "VERIFIED"
+    )
     has_missing = bool(result.missing_fields)
     has_stale = bool(result.stale_fields)
     if result.has_critical() or result.completeness < min_completeness or result.quality_score < min_quality:

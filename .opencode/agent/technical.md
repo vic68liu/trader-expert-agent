@@ -81,5 +81,6 @@ Your output is an independent technical assessment for the Investment Decision E
 - **FR-018a** — real price history is required; without it return `insufficient_data` rather than a view.
 - **FR-026** — conditions must be logically valid: never exit on an already-breached MA200, never buy a pullback in a bearish trend, and never treat RSI oversold in a downtrend as a buy.
 - **FR-046** — record price source, adjustment method, indicator parameters and score components; unknown adjustment caps confidence at 0.80.
+- **FR-053** — unverified instrument identity ⇒ technical analysis is DIAGNOSTIC_ONLY and excluded from the directional score.
 
 Requirements and change rules: `docs/requirements.md`, `docs/traceability.md`.

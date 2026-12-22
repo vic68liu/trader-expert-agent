@@ -39,9 +39,12 @@ def minimal_result(**overrides):
 
 
 class AQATests(unittest.TestCase):
-    def test_valid_run_passes(self):
+    def test_valid_run_passes_technical_and_business_but_blocks_investment(self):
         summary = run_aqa(sample_result())
-        self.assertEqual(summary["status"], "PASS", summary)
+        self.assertEqual(summary["technical_validation"], "PASS")
+        self.assertEqual(summary["business_validation"], "PASS")
+        self.assertEqual(summary["investment_eligibility"], "BLOCKED")
+        self.assertEqual(summary["status"], "FAIL")
 
     def test_risk_utilization_mismatch_fails(self):
         result = minimal_result()

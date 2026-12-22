@@ -33,6 +33,7 @@ def make_metric(
     unit: str | None,
     frequency: str | None,
     release_date: Any | None = None,
+    derivation: Mapping[str, Any] | None = None,
 ) -> dict[str, Any]:
     if frequency is not None and frequency not in FREQUENCIES:
         raise ProviderError(f"invalid frequency: {frequency}")
@@ -44,7 +45,7 @@ def make_metric(
             number = float(value)
         except (TypeError, ValueError) as exc:
             raise ProviderError(f"non-numeric metric value: {value!r}") from exc
-    return {
+    metric = {
         "value": number,
         "observation_date": to_iso(observation_date),
         "release_date": to_iso(release_date) if release_date is not None else to_iso(observation_date),
@@ -52,6 +53,9 @@ def make_metric(
         "unit": unit,
         "frequency": frequency,
     }
+    if derivation is not None:
+        metric["derivation"] = dict(derivation)
+    return metric
 
 
 def normalize_field(field: str) -> list[str]:

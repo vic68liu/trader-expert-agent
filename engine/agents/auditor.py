@@ -136,7 +136,7 @@ def analyze(snapshot: Mapping[str, Any]) -> dict[str, Any]:
             )
 
     has_high = any(discrepancy["severity"] == "high" for discrepancy in discrepancies)
-    if lookahead_flag or has_high:
+    if has_high:
         signal_audit = FAIL
     elif checked == 0:
         signal_audit = INSUFFICIENT
@@ -144,6 +144,7 @@ def analyze(snapshot: Mapping[str, Any]) -> dict[str, Any]:
         signal_audit = PASS
     else:
         signal_audit = INSUFFICIENT
+    timestamp_validation = FAIL if lookahead_flag else PASS
 
     trades = backtest.get("trades")
     sharpe = backtest.get("sharpe")
@@ -166,9 +167,16 @@ def analyze(snapshot: Mapping[str, Any]) -> dict[str, Any]:
         else "MEDIUM"
     )
 
-    if signal_audit == FAIL or performance_audit == FAIL:
+    failure_reasons: list[str] = []
+    if signal_audit == FAIL:
+        failure_reasons.append("SIGNAL_REPRODUCIBILITY_FAIL")
+    if timestamp_validation == FAIL:
+        failure_reasons.append("LOOKAHEAD_BIAS_DETECTED")
+    if performance_audit == FAIL:
+        failure_reasons.append("PERFORMANCE_FAIL")
+    if signal_audit == FAIL or timestamp_validation == FAIL or performance_audit == FAIL:
         audit_result = FAIL
-        strategy_approval = "REJECT" if signal_audit == FAIL else "RESEARCH_ONLY"
+        strategy_approval = "REJECT" if (signal_audit == FAIL or timestamp_validation == FAIL) else "RESEARCH_ONLY"
         severity = "critical" if lookahead_flag else "high"
     elif signal_audit == INSUFFICIENT or performance_audit == INSUFFICIENT or robustness == INSUFFICIENT:
         audit_result = CONDITIONAL
@@ -186,8 +194,8 @@ def analyze(snapshot: Mapping[str, Any]) -> dict[str, Any]:
     }
 
     report.findings.append(
-        f"Signal reproducibility: {signal_audit}; performance: {performance_audit}; "
-        f"robustness: {robustness}; overall: {audit_result} ({strategy_approval})."
+        f"Signal reproducibility: {signal_audit}; timestamp validation: {timestamp_validation}; "
+        f"performance: {performance_audit}; robustness: {robustness}; overall: {audit_result} ({strategy_approval})."
     )
     if discrepancies:
         report.findings.append(f"{len(discrepancies)} discrepancy(ies) found.")
@@ -235,6 +243,8 @@ def analyze(snapshot: Mapping[str, Any]) -> dict[str, Any]:
             "bias_checks": bias_checks,
             "signal_audit": signal_audit,
             "signal_reproducibility": signal_audit,
+            "timestamp_validation": timestamp_validation,
+            "failure_reasons": failure_reasons,
             "performance_audit": performance_audit,
             "performance_status": performance_audit,
             "robustness": robustness,

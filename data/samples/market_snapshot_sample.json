@@ -10,7 +10,15 @@
         "release_date": "2026-12-05T00:00:00Z",
         "source": "FRED",
         "unit": "percent",
-        "frequency": "monthly"
+        "frequency": "monthly",
+        "derivation": {
+          "source_series": "CPIAUCSL",
+          "current_value": 102.9,
+          "previous_value": 100.0,
+          "formula": "(current / previous - 1) * 100",
+          "periods": 13,
+          "calculation_status": "VERIFIED"
+        }
       },
       "us_gdp_growth": {
         "value": 2.8,
@@ -18,7 +26,15 @@
         "release_date": "2026-10-29T00:00:00Z",
         "source": "BEA/FRED",
         "unit": "percent_yoy",
-        "frequency": "quarterly"
+        "frequency": "quarterly",
+        "derivation": {
+          "source_series": "GDPC1",
+          "current_value": 102.8,
+          "previous_value": 100.0,
+          "formula": "(current / previous - 1) * 100",
+          "periods": 5,
+          "calculation_status": "VERIFIED"
+        }
       },
       "us_unemployment": {
         "value": 4.2,

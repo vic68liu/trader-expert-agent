@@ -180,6 +180,52 @@ def run_aqa(result: Mapping[str, Any]) -> dict[str, Any]:
             _check(checks, "liquidity_score_recompute", _close(float(score), recomputed, 0.01),
                    f"score={score}, recomputed={round(recomputed, 4)}, eligible={eligible}")
 
+    validation = result.get("validation") if isinstance(result.get("validation"), Mapping) else {}
+    derivation_checks = validation.get("derivation_checks") or []
+    if derivation_checks:
+        bad = [item.get("field") for item in derivation_checks if item.get("status") != "VERIFIED"]
+        _check(checks, "macro_derivation", not bad, f"unverified derivations: {bad or 'none'}")
+
+    if decision.get("timestamp_alignment_status") is not None:
+        _check(checks, "data_cutoff_alignment", decision.get("timestamp_alignment_status") == "VERIFIED",
+               f"timestamp_alignment_status={decision.get('timestamp_alignment_status')}")
+
+    equity_assets = (reports.get("equity") or {}).get("assets") or []
+    unverified = [item.get("ticker") for item in equity_assets if isinstance(item, Mapping) and item.get("identity_status") != "VERIFIED"]
+    if equity_assets:
+        _check(checks, "instrument_master_identity", not unverified, f"unverified instruments: {unverified or 'none'}")
+
+    if reports.get("technical"):
+        technical = reports.get("technical") or {}
+        _check(checks, "technical_raw_price_evidence",
+               bool(technical.get("price_source")) and bool(technical.get("price_observation_date")) and "adjustment" in technical,
+               f"source={technical.get('price_source')}, observed={technical.get('price_observation_date')}, adjustment={technical.get('adjustment')}")
+
+    if liquidity:
+        calc_status = liquidity.get("liquidity_calculation_status")
+        eligibility = liquidity.get("liquidity_eligibility")
+        expected = {"OK": "ELIGIBLE", "PARTIAL_VALID": "CONDITIONAL", "INSUFFICIENT_DATA": "BLOCKED"}.get(calc_status)
+        _check(checks, "liquidity_partial_coverage_gate", expected is not None and eligibility == expected,
+               f"calculation={calc_status}, eligibility={eligibility}")
+
+    auditor = reports.get("auditor") or {}
+    if auditor.get("timestamp_validation") is not None:
+        reasons = auditor.get("failure_reasons") or []
+        consistent = (auditor.get("timestamp_validation") != "FAIL" or "LOOKAHEAD_BIAS_DETECTED" in reasons) and (
+            auditor.get("signal_audit") != "PASS" or "SIGNAL_REPRODUCIBILITY_FAIL" not in reasons
+        )
+        _check(checks, "auditor_failure_reasons", consistent,
+               f"signal={auditor.get('signal_audit')}, timestamp={auditor.get('timestamp_validation')}, reasons={reasons}")
+
+    investment_eligibility_value = decision.get("investment_eligibility")
+    if investment_eligibility_value is not None:
+        blockers = decision.get("investment_blockers") or []
+        consistent = (investment_eligibility_value == "ELIGIBLE_FOR_HUMAN_REVIEW" and not blockers) or (
+            investment_eligibility_value == "BLOCKED" and bool(blockers)
+        )
+        _check(checks, "investment_eligibility_consistency", consistent,
+               f"eligibility={investment_eligibility_value}, blockers={blockers}")
+
     report_obj = result.get("report") if isinstance(result.get("report"), Mapping) else {}
     report_aqa = report_obj.get("aqa") if isinstance(report_obj.get("aqa"), Mapping) else {}
     if report_aqa:
@@ -204,6 +250,8 @@ def run_aqa(result: Mapping[str, Any]) -> dict[str, Any]:
     eligibility_blocked = (
         decision.get("decision_eligibility") == "BLOCKED"
         or decision.get("critical_validation_status") == "FAIL"
+        or decision.get("investment_eligibility") == "BLOCKED"
+        or bool(decision.get("investment_blockers"))
     )
     technical_validation = "FAIL" if technical_fail else "PASS"
     business_validation = "FAIL" if business_fail else "PASS"

@@ -137,8 +137,21 @@ def build_etf_snapshot(
             "reference_price": make_metric(last.get("close"), last.get("date"), "market", "CNY", "daily"),
         }
     ]
+    dates: list[str] = []
+    if snapshot.get("timestamp"):
+        dates.append(str(snapshot["timestamp"])[:10])
+    if last.get("date"):
+        dates.append(str(last["date"])[:10])
+    for section in ("macro", "bonds", "liquidity", "commodities"):
+        values = data.get(section) if isinstance(data.get(section), Mapping) else {}
+        for metric in values.values():
+            if isinstance(metric, Mapping) and metric.get("observation_date"):
+                dates.append(str(metric["observation_date"])[:10])
+    cutoff_date = max(dates) if dates else str(snapshot.get("timestamp") or "")[:10]
+    snapshot["timestamp"] = f"{cutoff_date}T21:00:00Z" if cutoff_date else snapshot.get("timestamp")
     snapshot["dataset_id"] = f"{ticker}_{str(last.get('date') or '')[:10].replace('-', '')}"
-    snapshot.setdefault("metadata", {})["instrument"] = name or ticker
+    snapshot.setdefault("metadata", {})["instrument"] = display_name
+    snapshot["metadata"]["data_cutoff"] = snapshot["timestamp"]
     return snapshot
 
 

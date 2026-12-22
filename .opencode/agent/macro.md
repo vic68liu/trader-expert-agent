@@ -94,5 +94,6 @@ Your output is an independent macroeconomic assessment for the Investment Decisi
 - **FR-018** — never fabricate macro data; document proxies (e.g. gold-index proxy).
 - **FR-022** — cap confidence at 0.70 when country coverage is incomplete; flag implausible GDP (verify nominal vs real, annualized vs yoy, seasonality, base period).
 - **FR-049** — FRED YoY is frequency-aware (quarterly 5 observations, monthly 13); verify the lookback before classifying the regime.
+- **FR-051** — derived GDP/CPI/Core PCE values must carry source_series, current/previous, formula, periods and VERIFIED status; validation recomputes them.
 
 Requirements and change rules: `docs/requirements.md`, `docs/traceability.md`.

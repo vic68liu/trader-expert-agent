@@ -74,6 +74,8 @@ def _number(report: Mapping[str, Any] | None, field: str, statuses: tuple[str, .
         return None
     if report.get("status", "completed") not in statuses:
         return None
+    if field == "technical_score" and report.get("diagnostic_only"):
+        return None
     value = report.get(field)
     if isinstance(value, (int, float)) and not isinstance(value, bool):
         return float(value)
@@ -325,6 +327,13 @@ def run_decision(
         critical_issues.append("RISK_PORTFOLIO_HISTORY_MISSING")
     if audit_gate == "FAIL":
         critical_issues.append("STRATEGY_AUDIT_FAILED")
+    equity_assets = (reports.get("equity") or {}).get("assets", []) or []
+    unverified_assets = [
+        str(asset.get("ticker")) for asset in equity_assets
+        if isinstance(asset, Mapping) and asset.get("identity_status") != "VERIFIED"
+    ]
+    if unverified_assets:
+        critical_issues.append("INSTRUMENT_IDENTITY_UNVERIFIED")
     if (reports.get("liquidity") or {}).get("status") == "insufficient_data":
         critical_issues.append("LIQUIDITY_DATA_INSUFFICIENT")
     critical_validation_status = "FAIL" if critical_issues else "PASS"
@@ -334,6 +343,21 @@ def run_decision(
         decision_eligibility = "RESTRICTED"
     else:
         decision_eligibility = "FULL"
+    timestamp_alignment = getattr(validation, "timestamp_alignment_status", "VERIFIED")
+    investment_blockers: list[str] = []
+    if critical_validation_status == "FAIL":
+        investment_blockers.append("CRITICAL_VALIDATION_FAILED")
+    if unverified_assets:
+        investment_blockers.append("INSTRUMENT_IDENTITY_UNVERIFIED")
+    if audit_gate != "PASS":
+        investment_blockers.append("AUDIT_NOT_PASS")
+    if risk_gate != "PASS":
+        investment_blockers.append("RISK_NOT_APPROVED")
+    if data_gate != "PASS":
+        investment_blockers.append("DATA_GATE_NOT_PASS")
+    if timestamp_alignment != "VERIFIED":
+        investment_blockers.append("TIMESTAMP_ALIGNMENT_NOT_VERIFIED")
+    investment_eligibility = "ELIGIBLE_FOR_HUMAN_REVIEW" if not investment_blockers else "BLOCKED"
     evidence_checks = {
         "macro_gdp_valid": (reports.get("macro") or {}).get("gdp_check") != "implausible",
         "liquidity_components_complete": not (reports.get("liquidity") or {}).get("missing_components"),
@@ -476,9 +500,28 @@ def run_decision(
         "decision_eligibility": decision_eligibility,
         "overall_data_quality_score": round(validation.quality_score, 4),
         "candidate": None if decision_eligibility == "BLOCKED" else candidate,
-        "candidate_status": "NOT_AUTHORIZED" if decision_eligibility == "BLOCKED" else "AUTHORIZED",
+        "candidate_status": (
+            "NOT_AUTHORIZED" if decision_eligibility == "BLOCKED"
+            else "ANALYTICAL_ONLY" if investment_eligibility == "BLOCKED"
+            else "AUTHORIZED"
+        ),
         "diagnostic_score": round(weighted, 4),
         "score_is_diagnostic": decision_eligibility == "BLOCKED",
+        "timestamp_alignment_status": timestamp_alignment,
+        "investment_blockers": investment_blockers,
+        "investment_eligibility": investment_eligibility,
+        "data_quality_summary": {
+            "structural_completeness": round(validation.completeness, 4),
+            "evidence_completeness": round(evidence_completeness, 3),
+            "freshness": round(validation.components.get("freshness", 0.0), 4),
+            "source_validity": round(validation.components.get("source", 0.0), 4),
+            "calculation_validity": round(validation.components.get("calculation", 0.0), 4),
+            "timestamp_consistency": round(validation.components.get("timestamp", 0.0), 4),
+            "critical_validation_status": critical_validation_status,
+            "decision_eligibility": decision_eligibility,
+            "investment_eligibility": investment_eligibility,
+            "timestamp_alignment_status": timestamp_alignment,
+        },
         "weights": base_weights,
         "effective_weights": {name: round(value, 4) for name, value in effective_weights.items()},
         "dimension_scores": scores,

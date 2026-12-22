@@ -125,7 +125,7 @@ class AQASyncTests(unittest.TestCase):
             str(SAMPLE / "proposed_trade_sample.json"),
         )
         self.assertIn("## 18. Agent Quality Assurance", result["markdown"])
-        self.assertIn("**Status:** PASS", result["markdown"])
+        self.assertIn("**Status:** FAIL", result["markdown"])
         self.assertEqual(result["report"]["aqa"]["status"], result["aqa"]["status"])
 
 

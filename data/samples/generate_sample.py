@@ -61,8 +61,8 @@ def price_history(rng: random.Random, spec: dict, dates: list[datetime]) -> list
     return bars
 
 
-def metric(value, observation: datetime, source: str, unit: str, frequency: str) -> dict:
-    return {
+def metric(value, observation: datetime, source: str, unit: str, frequency: str, derivation: dict | None = None) -> dict:
+    result = {
         "value": value,
         "observation_date": observation.isoformat().replace("+00:00", "Z"),
         "release_date": observation.isoformat().replace("+00:00", "Z"),
@@ -70,6 +70,9 @@ def metric(value, observation: datetime, source: str, unit: str, frequency: str)
         "unit": unit,
         "frequency": frequency,
     }
+    if derivation is not None:
+        result["derivation"] = derivation
+    return result
 
 
 def walk(rng: random.Random, start: float, drift: float, vol: float, count: int = 40) -> list[float]:
@@ -117,8 +120,18 @@ def main() -> None:
         "market": "GLOBAL",
         "data": {
             "macro": {
-                "us_cpi_yoy": metric(2.9, macro_date, "FRED", "percent", "monthly"),
-                "us_gdp_growth": metric(2.8, gdp_date, "BEA/FRED", "percent_yoy", "quarterly"),
+                "us_cpi_yoy": metric(
+                    2.9, macro_date, "FRED", "percent", "monthly",
+                    {"source_series": "CPIAUCSL", "current_value": 102.9, "previous_value": 100.0,
+                     "formula": "(current / previous - 1) * 100", "periods": 13,
+                     "calculation_status": "VERIFIED"},
+                ),
+                "us_gdp_growth": metric(
+                    2.8, gdp_date, "BEA/FRED", "percent_yoy", "quarterly",
+                    {"source_series": "GDPC1", "current_value": 102.8, "previous_value": 100.0,
+                     "formula": "(current / previous - 1) * 100", "periods": 5,
+                     "calculation_status": "VERIFIED"},
+                ),
                 "us_unemployment": metric(4.2, macro_date, "BLS/FRED", "percent", "monthly"),
                 "fed_funds_rate": metric(4.25, fed_date, "Federal Reserve", "percent", "event"),
             },

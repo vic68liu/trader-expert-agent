@@ -346,6 +346,36 @@
             "event",
             null
           ]
+        },
+        "derivation": {
+          "type": [
+            "object",
+            "null"
+          ],
+          "properties": {
+            "source_series": {
+              "type": "string"
+            },
+            "current_value": {
+              "type": "number"
+            },
+            "previous_value": {
+              "type": "number"
+            },
+            "previous_date": {
+              "type": "string"
+            },
+            "formula": {
+              "type": "string"
+            },
+            "periods": {
+              "type": "integer"
+            },
+            "calculation_status": {
+              "type": "string"
+            }
+          },
+          "additionalProperties": true
         }
       },
       "additionalProperties": false

@@ -84,6 +84,7 @@ def analyze(snapshot: Mapping[str, Any]) -> dict[str, Any]:
         positive: str,
         negative: str,
         reference=None,
+        stale_days: float = 5.0,
     ) -> dict[str, Any]:
         current = history[-1] if history else spot.number()
         previous = history[-1 - LOOKBACK] if len(history) > LOOKBACK else None
@@ -99,7 +100,7 @@ def analyze(snapshot: Mapping[str, Any]) -> dict[str, Any]:
             status = "MISSING_SOURCE"
         observed = parse_datetime(spot.observation_date)
         age_days = None if observed is None or reference is None else round((reference - observed).total_seconds() / 86400.0, 1)
-        is_stale = age_days is not None and age_days > 5
+        is_stale = age_days is not None and age_days > stale_days
         if status == "OK" and spot.observation_date is None:
             status = "INSUFFICIENT_DATA"
         if status == "OK" and is_stale:
@@ -112,6 +113,19 @@ def analyze(snapshot: Mapping[str, Any]) -> dict[str, Any]:
             and source is not None
         )
         contribution = round(weight * _clamp(change_pct / denominator), 4) if eligible and change_pct is not None else None
+        materiality = "unknown"
+        if change_abs is not None:
+            if indicator == "reverse_repo":
+                magnitude = abs(change_abs)
+                materiality = "low" if magnitude < 50 else "medium" if magnitude < 200 else "high"
+            elif indicator in ("treasury_general_account", "central_bank"):
+                magnitude = abs(change_abs)
+                materiality = "low" if magnitude < 1e5 else "medium" if magnitude < 5e5 else "high"
+            elif indicator == "m2":
+                magnitude = abs(change_abs)
+                materiality = "low" if magnitude < 100 else "medium" if magnitude < 500 else "high"
+            elif change_pct is not None:
+                materiality = "low" if abs(change_pct) < 0.5 else "medium" if abs(change_pct) < 2 else "high"
         return {
             "indicator": indicator,
             "current_value": current,
@@ -124,17 +138,18 @@ def analyze(snapshot: Mapping[str, Any]) -> dict[str, Any]:
             "is_stale": is_stale,
             "eligible": eligible,
             "weight": abs(weight),
+            "scale_materiality": materiality,
             "contribution_to_score": contribution,
             "calculation_status": status,
             "assessment": "unknown" if change_pct is None else (positive if change_pct > 0 else negative),
         }
 
     component_assessment = {
-        "central_bank": _detail("fed_balance_sheet", fed_hist, fed_bs, 0.35, 5.0, "expanding (supportive)", "contracting (tightening)", reference),
-        "usd": _detail("usd_broad_index", usd_hist, usd_index, -0.25, 3.0, "tightening (risk-negative)", "easing (risk-positive)", reference),
-        "reverse_repo": _detail("reverse_repo", rrp_hist, rrp, -0.15, 10.0, "draining reserves (tightening)", "releasing cash (supportive)", reference),
-        "treasury_general_account": _detail("treasury_general_account", tga_hist, tga, -0.15, 10.0, "draining reserves (tightening)", "adding reserves (supportive)", reference),
-        "m2": _detail("m2", m2_hist, m2, 0.10, 2.0, "expanding (supportive)", "contracting (tightening)", reference),
+        "central_bank": _detail("fed_balance_sheet", fed_hist, fed_bs, 0.35, 5.0, "expanding (supportive)", "contracting (tightening)", reference, 14),
+        "usd": _detail("usd_broad_index", usd_hist, usd_index, -0.25, 3.0, "tightening (risk-negative)", "easing (risk-positive)", reference, 5),
+        "reverse_repo": _detail("reverse_repo", rrp_hist, rrp, -0.15, 10.0, "draining reserves (tightening)", "releasing cash (supportive)", reference, 5),
+        "treasury_general_account": _detail("treasury_general_account", tga_hist, tga, -0.15, 10.0, "draining reserves (tightening)", "adding reserves (supportive)", reference, 14),
+        "m2": _detail("m2", m2_hist, m2, 0.10, 2.0, "expanding (supportive)", "contracting (tightening)", reference, 60),
     }
     missing_components = [name for name, item in component_assessment.items() if item["calculation_status"] != "OK"]
     component_issues = {
@@ -148,7 +163,15 @@ def analyze(snapshot: Mapping[str, Any]) -> dict[str, Any]:
     else:
         score = _clamp(sum(item["contribution_to_score"] or 0.0 for item in component_assessment.values()))
         calculation_status = "OK"
-    if calculation_status != "OK":
+    if calculation_status == "OK" and missing_components:
+        calculation_status = "PARTIAL_VALID"
+    if calculation_status == "OK":
+        liquidity_eligibility = "ELIGIBLE"
+    elif calculation_status == "PARTIAL_VALID":
+        liquidity_eligibility = "CONDITIONAL"
+    else:
+        liquidity_eligibility = "BLOCKED"
+    if calculation_status == "INSUFFICIENT_DATA":
         report.status = "insufficient_data"
         report.limitations.append(
             "liquidity score not computed: fewer than 3 eligible components or coverage below 50%"
@@ -170,7 +193,7 @@ def analyze(snapshot: Mapping[str, Any]) -> dict[str, Any]:
         + 0.25 * (1.0 if has_flows else 0.0)
         - 0.05 * len(missing_components)
     )
-    if calculation_status != "OK":
+    if calculation_status == "INSUFFICIENT_DATA":
         confidence = min(confidence, 0.20)
     report.confidence = round(max(0.0, confidence), 2)
     report.data_quality = "verified" if has_flows and path_completeness == 1.0 else "partial"
@@ -181,6 +204,10 @@ def analyze(snapshot: Mapping[str, Any]) -> dict[str, Any]:
             f"RRP {'rising' if rrp_change > 0 else 'falling'} ({rrp_change:+.1f}%) interpreted as "
             f"{component_assessment['reverse_repo']['assessment']}."
         )
+        if component_assessment["reverse_repo"].get("scale_materiality") == "low":
+            report.findings.append(
+                "RRP absolute balance is small; the percentage move alone overstates the liquidity impact."
+            )
     if tga_change is not None:
         report.findings.append(
             f"TGA {'rising' if tga_change > 0 else 'falling'} ({tga_change:+.1f}%) interpreted as "
@@ -218,7 +245,8 @@ def analyze(snapshot: Mapping[str, Any]) -> dict[str, Any]:
         report.findings.append("Insufficient liquidity history for a confident regime call.")
     else:
         report.findings.append(
-            f"Liquidity regime: {regime}; USD trend: {usd_trend}; composite liquidity score {"n/a" if score is None else f"{score:+.2f}"}."
+            f"Liquidity regime: {regime}; USD trend: {usd_trend}; composite liquidity score {"n/a" if score is None else f"{score:+.2f}"}; "
+            f"calculation {calculation_status}; eligibility {liquidity_eligibility}."
         )
 
     add_evidence(
@@ -240,6 +268,7 @@ def analyze(snapshot: Mapping[str, Any]) -> dict[str, Any]:
         {
             "liquidity_regime": regime,
             "liquidity_calculation_status": calculation_status,
+            "liquidity_eligibility": liquidity_eligibility,
             "eligible_components": eligible_components,
             "coverage": round(coverage, 3),
             "usd_liquidity": usd_liquidity,

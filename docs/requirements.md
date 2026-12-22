@@ -71,6 +71,13 @@ IDs instead of renumbering.
 | FR-048 | Reports expose data provenance (value/date/source/URL), accurate field names (`usd_broad_trend`), and separate execution vs analysis status for agents. |
 | FR-049 | FRED `yoy` uses frequency-aware lookbacks (monthly 13, quarterly 5, weekly 53, daily 252). Quarterly GDP must not be computed from 13 quarters; otherwise the macro regime is invalid. |
 | FR-050 | ETF profile enrichment: `fetch-profile --update-master` parses official name, AUM, management fee and tracked index from Eastmoney fund pages (null if unparseable). Onboarding accepts a confirmed `--portfolio` file; only the default book is marked assumed. |
+| FR-051 | Every derived macro metric (GDP/CPI/Core PCE YoY) stores `source_series`, current/previous values, formula, periods and `VERIFIED` status; validation recomputes and flags missing/unverified derivations. |
+| FR-052 | Unified data cutoff: snapshot/agent `as_of` equals the maximum observation cutoff; all data must be <= cutoff; daily spread beyond the freshness limit sets `timestamp_alignment_status=UNVERIFIED`. |
+| FR-053 | Technical analysis of an instrument whose identity is not VERIFIED is `DIAGNOSTIC_ONLY` and excluded from the directional score; identity failure is critical. |
+| FR-054 | Strict `investment_eligibility`: ELIGIBLE_FOR_HUMAN_REVIEW only when critical validation PASS, identity VERIFIED, audit PASS, risk APPROVED, data PASS and timestamp alignment VERIFIED; otherwise BLOCKED with explicit `investment_blockers`. Analytical candidate may remain but is ANALYTICAL_ONLY. |
+| FR-055 | Liquidity coverage below 100% is `PARTIAL_VALID` / `CONDITIONAL`, not OK; components report absolute change and scale materiality (small absolute balances cannot be judged by percentage alone). |
+| FR-056 | Auditor separates signal reproducibility, timestamp/lookahead validation, performance and statistical robustness with `failure_reasons`. Lookahead no longer implies signal calculation failure. |
+| FR-057 | AQA validates input evidence and methods: macro derivation recomputation, data cutoff/alignment, instrument identity, technical raw-price evidence, liquidity coverage gate, auditor failure reasons and investment eligibility consistency. |
 
 ## 5. Memory, evaluation and reporting
 
@@ -134,6 +141,13 @@ IDs instead of renumbering.
   onboarding accepts a confirmed `--portfolio`. Both canonical runs are now
   **HOLD, eligibility RESTRICTED, AQA PASS** (PASS/PASS/ELIGIBLE), critical_issues
   empty, candidate authorized. 510300 equity score 0.2 (benchmark relative strength).
+- v1.4 evidence validation: macro derivations are stored and recomputed (GDP/CPI/PCE);
+  data cutoff is unified and timestamp alignment is checked; unverified identity makes
+  technical diagnostic-only; liquidity partial coverage is PARTIAL_VALID/CONDITIONAL
+  with absolute-scale materiality; auditor separates reproducibility, lookahead,
+  performance and robustness; strict investment eligibility requires all gates PASS
+  (audit PASS, risk APPROVED, data PASS, timestamp VERIFIED), so current canonical
+  runs are HOLD but investment BLOCKED and AQA business FAIL on alignment. 157 tests.
 - DB `data/ftea.db` holds runs for 2026-12-18, each with its stored HTML page.
 - Local web UI (`python -m engine serve`) lets a user enter an instrument number and
   returns the same stored full page; example onboarded: 510300.
